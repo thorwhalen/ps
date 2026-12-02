@@ -1,5 +1,5 @@
 {
-  "collection_duration_seconds": 2.4316813945770264,
+  "collection_duration_seconds": 2.859455108642578,
   "commit_message": "Merge 18e748b5e88c291d2d768e5be3d3550f5a5cd80a into a488805d24730fdcd82f0591fbe660ba2bedd2c9",
   "commit_sha": "ca34c0895cefdb396402d0c0d58a393e7b455f1d",
   "metrics": {
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 10942,
-      "comment_lines_ratio": 0.05301407959379451,
-      "docs_lines": 15781,
-      "empty_lines": 23524,
-      "empty_lines_ratio": 0.11397397261601372,
-      "files_analyzed": 523,
-      "function_lines": 74809,
-      "function_lines_ratio": 0.36245021754086765,
-      "mean_lines_per_function": 16.13654012079379,
-      "num_classes": 1270,
-      "num_functions": 4636,
+      "comment_lines": 11323,
+      "comment_lines_ratio": 0.05325688699079539,
+      "docs_lines": 16676,
+      "empty_lines": 24561,
+      "empty_lines_ratio": 0.1155208338232735,
+      "files_analyzed": 534,
+      "function_lines": 79131,
+      "function_lines_ratio": 0.3721867636199444,
+      "mean_lines_per_function": 16.02490886998785,
+      "num_classes": 1331,
+      "num_functions": 4938,
       "pypi_version": "0.1.24",
-      "total_lines": 206398
+      "total_lines": 212611
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -34,14 +34,14 @@
     },
     "workflow_status": {
       "last_run_status": "success",
-      "last_success_timestamp": "2026-11-23T07:30:27Z",
+      "last_success_timestamp": "2026-12-02T08:51:01Z",
       "recent_failure_count": 4,
-      "run_url": "https://github.com/thorwhalen/ps/actions/runs/45131470895",
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/46844907868",
       "total_runs_analyzed": 10
     }
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-02T08:51:01.416800Z",
+  "timestamp": "2026-12-02T08:51:10.715786Z",
   "workflow_status": {}
 }
