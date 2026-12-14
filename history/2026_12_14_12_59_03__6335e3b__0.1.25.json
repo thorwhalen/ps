@@ -1,0 +1,47 @@
+{
+  "collection_duration_seconds": 2.775953769683838,
+  "commit_message": "ps.memory.peak_footprint: a process's lifetime peak footprint (arioso#102) (#29)\n\nmacOS reads ri_lifetime_max_phys_footprint from proc_pid_rusage's v4 flavour\nthrough the same libproc binding footprint uses; Linux reads VmHWM. One\nlibproc binding for the fleet: arioso._measure drops its own copy next.",
+  "commit_sha": "6335e3b6952c29a9c9ccb2e6f42cd7fd6d51e8d9",
+  "metrics": {
+    "coverage": {
+      "branch_coverage": 0.0,
+      "error": "No coverage file found",
+      "line_coverage": 0.0,
+      "statements_covered": 0,
+      "statements_total": 0
+    },
+    "umpyre_stats": {
+      "comment_lines": 11325,
+      "comment_lines_ratio": 0.05325677524935457,
+      "docs_lines": 16688,
+      "empty_lines": 24569,
+      "empty_lines_ratio": 0.11553781113478079,
+      "files_analyzed": 534,
+      "function_lines": 79157,
+      "function_lines_ratio": 0.3722425217141863,
+      "mean_lines_per_function": 16.020441206233556,
+      "num_classes": 1331,
+      "num_functions": 4941,
+      "pypi_version": "0.1.25",
+      "total_lines": 212649
+    },
+    "wily": {
+      "cyclomatic_avg": 0.0,
+      "error": "wily report failed: Usage: wily report [OPTIONS] FILE [METRICS]...\nTry 'wily report --help' for help.\n\nError: Invalid value for '-f' / '--format': 'json' is not one of 'CONSOLE', 'HTML'.\n",
+      "files_analyzed": 0,
+      "maintainability_index": 0.0,
+      "total_loc": 0
+    },
+    "workflow_status": {
+      "last_run_status": "failure",
+      "last_success_timestamp": "2026-12-14T12:57:15Z",
+      "recent_failure_count": 3,
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/49291516635",
+      "total_runs_analyzed": 10
+    }
+  },
+  "python_version": "3.10",
+  "schema_version": "1.0",
+  "timestamp": "2026-12-14T12:59:02.838607Z",
+  "workflow_status": {}
+}
