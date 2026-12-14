@@ -58,6 +58,29 @@ def test_footprint_counts_what_a_process_allocates():
 
 
 @supported
+def test_peak_footprint_keeps_a_peak_the_process_has_let_go():
+    code = (
+        "import sys, time\n"
+        "b = bytearray(300 * 2**20)\n"
+        "for i in range(0, len(b), 4096): b[i] = 1\n"
+        "del b\n"
+        "print('freed', flush=True)\n"
+        "time.sleep(30)\n"
+    )
+    proc = subprocess.Popen(
+        [sys.executable, "-c", code], stdout=subprocess.PIPE, text=True
+    )
+    try:
+        assert proc.stdout.readline().strip() == "freed"
+        now, peak = memory.footprint(proc.pid), memory.peak_footprint(proc.pid)
+        assert peak >= 250 * 2**20  # the 300 MiB it held
+        assert peak > now  # and has given back
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+@supported
 def test_process_table():
     proc = _holder(1)
     try:
@@ -91,6 +114,7 @@ def test_a_gone_process_answers_none():
     time.sleep(0.05)
     for read in (
         memory.footprint,
+        memory.peak_footprint,
         memory.parent_pid,
         memory.process_name,
         memory.argv,
@@ -105,4 +129,5 @@ def test_unsupported_platform_answers_none(monkeypatch):
     assert memory.system_memory() == memory.SystemMemory()
     assert memory.all_pids() == []
     assert memory.footprint(os.getpid()) is None
+    assert memory.peak_footprint(os.getpid()) is None
     assert memory.environ_values(os.getpid(), ["PATH"]) is None
