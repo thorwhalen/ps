@@ -1,28 +1,30 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-02T09:08:46.703156Z
-commit_sha,030bb28328b986dd4293318f284b069a418177e6
-commit_message,"ps.memory: system and per-process memory readers, no process started (#28)
+timestamp,2026-12-14T12:51:08.994996Z
+commit_sha,b199eaaf5d37adc0c2e685f66cf41f5a3b2393d2
+commit_message,"ps.memory.peak_footprint: a process's lifetime peak footprint (arioso#102)
 
-system_memory() (RAM, available percent, macOS pressure level, swap, Linux PSI), footprint(pid) (macOS physical footprint, which counts compressed, swapped and GPU memory that RSS misses; Linux VmRSS + VmSwap), all_pids, parent_pid, process_name, argv, and environ_values(pid, keys), which returns only the named keys. stdlib ctypes on macOS, /proc on Linux, None elsewhere. A reading costs ~12 us and a footprint of every readable process ~3 ms, so a watchdog can poll them."
+macOS reads ri_lifetime_max_phys_footprint from proc_pid_rusage's v4 flavour
+through the same libproc binding footprint uses; Linux reads VmHWM. One
+libproc binding for the fleet: arioso._measure drops its own copy next."
 python_version,3.10
-metrics.umpyre_stats.num_functions,4636
-metrics.umpyre_stats.num_classes,1270
-metrics.umpyre_stats.total_lines,206398
-metrics.umpyre_stats.empty_lines,23524
-metrics.umpyre_stats.comment_lines,10942
-metrics.umpyre_stats.docs_lines,15781
-metrics.umpyre_stats.function_lines,74809
-metrics.umpyre_stats.empty_lines_ratio,0.11397397261601372
-metrics.umpyre_stats.comment_lines_ratio,0.05301407959379451
-metrics.umpyre_stats.function_lines_ratio,0.36245021754086765
-metrics.umpyre_stats.mean_lines_per_function,16.13654012079379
-metrics.umpyre_stats.files_analyzed,523
-metrics.umpyre_stats.pypi_version,0.1.24
-metrics.workflow_status.last_run_status,failure
-metrics.workflow_status.last_success_timestamp,2026-12-02T08:51:18Z
-metrics.workflow_status.recent_failure_count,3
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/46847772518
+metrics.umpyre_stats.num_functions,4941
+metrics.umpyre_stats.num_classes,1331
+metrics.umpyre_stats.total_lines,212649
+metrics.umpyre_stats.empty_lines,24569
+metrics.umpyre_stats.comment_lines,11325
+metrics.umpyre_stats.docs_lines,16688
+metrics.umpyre_stats.function_lines,79157
+metrics.umpyre_stats.empty_lines_ratio,0.11553781113478079
+metrics.umpyre_stats.comment_lines_ratio,0.05325677524935457
+metrics.umpyre_stats.function_lines_ratio,0.3722425217141863
+metrics.umpyre_stats.mean_lines_per_function,16.020441206233556
+metrics.umpyre_stats.files_analyzed,534
+metrics.umpyre_stats.pypi_version,0.1.25
+metrics.workflow_status.last_run_status,success
+metrics.workflow_status.last_success_timestamp,2026-12-02T09:10:01Z
+metrics.workflow_status.recent_failure_count,4
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/46848120388
 metrics.workflow_status.total_runs_analyzed,10
 metrics.wily.cyclomatic_avg,0.0
 metrics.wily.maintainability_index,0.0
@@ -38,4 +40,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,2.8584468364715576
+collection_duration_seconds,2.5551798343658447
