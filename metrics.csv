@@ -1,6 +1,6 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-14T12:51:08.994996Z
+timestamp,2026-12-14T12:51:10.593166Z
 commit_sha,b199eaaf5d37adc0c2e685f66cf41f5a3b2393d2
 commit_message,"ps.memory.peak_footprint: a process's lifetime peak footprint (arioso#102)
 
@@ -8,18 +8,18 @@ macOS reads ri_lifetime_max_phys_footprint from proc_pid_rusage's v4 flavour
 through the same libproc binding footprint uses; Linux reads VmHWM. One
 libproc binding for the fleet: arioso._measure drops its own copy next."
 python_version,3.10
-metrics.umpyre_stats.num_functions,4941
-metrics.umpyre_stats.num_classes,1331
-metrics.umpyre_stats.total_lines,212649
-metrics.umpyre_stats.empty_lines,24569
-metrics.umpyre_stats.comment_lines,11325
-metrics.umpyre_stats.docs_lines,16688
-metrics.umpyre_stats.function_lines,79157
-metrics.umpyre_stats.empty_lines_ratio,0.11553781113478079
-metrics.umpyre_stats.comment_lines_ratio,0.05325677524935457
-metrics.umpyre_stats.function_lines_ratio,0.3722425217141863
-metrics.umpyre_stats.mean_lines_per_function,16.020441206233556
-metrics.umpyre_stats.files_analyzed,534
+metrics.umpyre_stats.num_functions,4639
+metrics.umpyre_stats.num_classes,1270
+metrics.umpyre_stats.total_lines,206436
+metrics.umpyre_stats.empty_lines,23532
+metrics.umpyre_stats.comment_lines,10944
+metrics.umpyre_stats.docs_lines,15793
+metrics.umpyre_stats.function_lines,74835
+metrics.umpyre_stats.empty_lines_ratio,0.11399174562576295
+metrics.umpyre_stats.comment_lines_ratio,0.05301400918444457
+metrics.umpyre_stats.function_lines_ratio,0.3625094460268558
+metrics.umpyre_stats.mean_lines_per_function,16.13170942013365
+metrics.umpyre_stats.files_analyzed,523
 metrics.umpyre_stats.pypi_version,0.1.25
 metrics.workflow_status.last_run_status,success
 metrics.workflow_status.last_success_timestamp,2026-12-02T09:10:01Z
@@ -40,4 +40,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,2.5551798343658447
+collection_duration_seconds,3.196795701980591

@@ -1,5 +1,5 @@
 {
-  "collection_duration_seconds": 2.5551798343658447,
+  "collection_duration_seconds": 3.196795701980591,
   "commit_message": "ps.memory.peak_footprint: a process's lifetime peak footprint (arioso#102)\n\nmacOS reads ri_lifetime_max_phys_footprint from proc_pid_rusage's v4 flavour\nthrough the same libproc binding footprint uses; Linux reads VmHWM. One\nlibproc binding for the fleet: arioso._measure drops its own copy next.",
   "commit_sha": "b199eaaf5d37adc0c2e685f66cf41f5a3b2393d2",
   "metrics": {
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 11325,
-      "comment_lines_ratio": 0.05325677524935457,
-      "docs_lines": 16688,
-      "empty_lines": 24569,
-      "empty_lines_ratio": 0.11553781113478079,
-      "files_analyzed": 534,
-      "function_lines": 79157,
-      "function_lines_ratio": 0.3722425217141863,
-      "mean_lines_per_function": 16.020441206233556,
-      "num_classes": 1331,
-      "num_functions": 4941,
+      "comment_lines": 10944,
+      "comment_lines_ratio": 0.05301400918444457,
+      "docs_lines": 15793,
+      "empty_lines": 23532,
+      "empty_lines_ratio": 0.11399174562576295,
+      "files_analyzed": 523,
+      "function_lines": 74835,
+      "function_lines_ratio": 0.3625094460268558,
+      "mean_lines_per_function": 16.13170942013365,
+      "num_classes": 1270,
+      "num_functions": 4639,
       "pypi_version": "0.1.25",
-      "total_lines": 212649
+      "total_lines": 206436
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-14T12:51:08.994996Z",
+  "timestamp": "2026-12-14T12:51:10.593166Z",
   "workflow_status": {}
 }
