@@ -13,6 +13,9 @@ foreign process (it answers ``None``), or needs a dependency.
   compressed, swapped and GPU (Metal) memory; the resident set does not, so a process
   swapping itself out looks *smaller* by RSS while it grows. On Linux, ``VmRSS +
   VmSwap``.
+- :func:`peak_footprint`: the largest that footprint has been over the process's life
+  (macOS: the lifetime peak physical footprint; Linux: the peak resident set,
+  ``VmHWM``), so a peak can be read from a live process without sampling it.
 - :func:`all_pids`, :func:`parent_pid`, :func:`process_name`, :func:`argv`: the
   process table.
 - :func:`environ_values`: the named variables of another process's environment (as it
@@ -152,9 +155,13 @@ def _darwin_system_memory() -> SystemMemory:
 # is the 8th of them. The buffer is larger than the struct so a newer kernel cannot
 # write past it.
 _RUSAGE_INFO_V2, _FOOTPRINT_OFFSET, _RUSAGE_BUFSIZE = 2, 16 + 7 * 8, 512
+# rusage_info_v4 (macOS 10.14+) extends v2 to v3 to v4; ri_lifetime_max_phys_footprint is
+# its 29th uint64 after the uuid (v4 adds it after ri_logical_writes).
+_RUSAGE_INFO_V4, _PEAK_FOOTPRINT_OFFSET = 4, 16 + 28 * 8
 
 
-def _darwin_footprint(pid: int) -> Optional[int]:
+def _darwin_rusage_u64(pid: int, flavor: int, offset: int) -> Optional[int]:
+    """One uint64 field of ``proc_pid_rusage(pid, flavor)`` (``None`` if unreadable)."""
     import ctypes
     import struct
 
@@ -162,9 +169,17 @@ def _darwin_footprint(pid: int) -> Optional[int]:
     if lib is None:
         return None
     buf = ctypes.create_string_buffer(_RUSAGE_BUFSIZE)
-    if lib.proc_pid_rusage(int(pid), _RUSAGE_INFO_V2, buf) != 0:
-        return None
-    return struct.unpack_from("Q", buf.raw, _FOOTPRINT_OFFSET)[0]
+    if lib.proc_pid_rusage(int(pid), flavor, buf) != 0:
+        return None  # gone, or not ours to read
+    return struct.unpack_from("Q", buf.raw, offset)[0]
+
+
+def _darwin_footprint(pid: int) -> Optional[int]:
+    return _darwin_rusage_u64(pid, _RUSAGE_INFO_V2, _FOOTPRINT_OFFSET)
+
+
+def _darwin_peak_footprint(pid: int) -> Optional[int]:
+    return _darwin_rusage_u64(pid, _RUSAGE_INFO_V4, _PEAK_FOOTPRINT_OFFSET)
 
 
 # struct proc_bsdinfo (<sys/proc_info.h>): pbi_ppid is the uint32 at offset 16.
@@ -354,6 +369,29 @@ def footprint(pid: int) -> Optional[int]:
         if "VmRSS" not in status:
             return None  # gone, or a kernel thread
         return status["VmRSS"] + status.get("VmSwap", 0)
+    return None
+
+
+def peak_footprint(pid: int) -> Optional[int]:
+    """The largest :func:`footprint` of process ``pid`` over its life, in bytes (``None`` if unknown).
+
+    macOS: the lifetime peak physical footprint (``ri_lifetime_max_phys_footprint``,
+    counting compressed, swapped and GPU memory). Linux: the peak resident set
+    (``VmHWM``), which leaves swap out, so it can be below the current :func:`footprint`
+    of a process that is swapping.
+
+    >>> import os
+    >>> peak = peak_footprint(os.getpid())
+    >>> peak is None or peak > 1_000_000
+    True
+    """
+    if pid is None or int(pid) <= 0:
+        return None
+    if _DARWIN:
+        return _darwin_peak_footprint(pid)
+    if _LINUX:
+        status = _kb_fields(_read(f"/proc/{int(pid)}/status"))
+        return status.get("VmHWM")
     return None
 
 
