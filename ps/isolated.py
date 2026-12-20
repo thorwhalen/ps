@@ -438,6 +438,33 @@ def _is_file_at(fd: int, path: Path) -> bool:
     return (here.st_dev, here.st_ino) == (there.st_dev, there.st_ino)
 
 
+_THREAD_LOCKS: dict = {}
+_THREAD_LOCKS_GUARD = threading.Lock()
+
+
+@contextmanager
+def _thread_lock(path: Path, *, timeout_s: float, on_wait=None):
+    """A process-wide lock per file ``path``, taken before its OS lock.
+
+    Where ``flock`` is emulated with per-process ``fcntl`` locks (Linux NFS), two
+    threads of one process would both get the OS lock; this one keeps them apart.
+    """
+    key = os.path.abspath(path)
+    with _THREAD_LOCKS_GUARD:
+        lock = _THREAD_LOCKS.setdefault(key, threading.Lock())
+    if not lock.acquire(blocking=False):
+        if on_wait is not None:
+            on_wait()
+        if not lock.acquire(timeout=max(timeout_s, 0)):
+            raise TimeoutError(
+                f"{path} has been locked by another thread for over {timeout_s:.0f} s"
+            )
+    try:
+        yield
+    finally:
+        lock.release()
+
+
 @contextmanager
 def _file_lock(
     path: Path,
@@ -450,8 +477,25 @@ def _file_lock(
     The kernel releases the lock when its holder dies (killed, out of memory), so
     there is never a stale lock to break: unlike :func:`_dir_lock`, a holder that
     crashed cannot block anyone. The (empty) file stays; only its lock matters.
-    ``on_wait`` is called once, when the lock is found held.
+    ``on_wait`` is called once, when the lock is found held. Threads of this process
+    queue on :func:`_thread_lock` first.
     """
+    start, told = time.monotonic(), []
+
+    def tell_once():
+        if on_wait is not None and not told:
+            told.append(True)
+            on_wait()
+
+    with _thread_lock(path, timeout_s=timeout_s, on_wait=tell_once):
+        with _os_file_lock(
+            path, timeout_s=timeout_s - (time.monotonic() - start), on_wait=tell_once
+        ):
+            yield
+
+
+@contextmanager
+def _os_file_lock(path: Path, *, timeout_s: float, on_wait=None):
     deadline, waited = time.monotonic() + timeout_s, False
     while True:
         fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
