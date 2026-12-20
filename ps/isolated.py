@@ -369,68 +369,85 @@ def _rmtree(path: Path) -> None:
             shutil.rmtree(path, onerror=clear_and_retry)
 
 
-def _holder_alive(pid: int) -> bool:
-    """Whether process ``pid`` exists (a lock whose holder is gone is stale)."""
-    from ps.util import _pid_alive, start_time
-
-    if os.name == "nt":  # os.kill(pid, 0) is not a liveness probe there
-        return start_time(pid) is not None
-    return _pid_alive(pid)
-
-
-def _break_if_stale(path: Path) -> bool:
-    """Remove the lock ``path`` if the process that made it (its ``pid`` file) is gone."""
-    try:
-        pid = int((path / "pid").read_text())
-    except (OSError, ValueError):  # not written yet (or unreadable): assume held
-        return False
-    if _holder_alive(pid):
-        return False
-    gone = path.with_name(f"{path.name}.stale-{os.getpid()}")
-    try:
-        path.rename(gone)  # one waiter wins; the others find no lock to break
-    except OSError:
-        return False
-    shutil.rmtree(gone, ignore_errors=True)
-    return True
-
-
 @contextmanager
-def _dir_lock(
-    path: Path,
-    *,
-    timeout_s: float,
-    on_wait: Optional[Callable[[], Any]] = None,
-):
-    """Hold the lock ``path`` (a folder, made atomically) for the block, waiting up to ``timeout_s``.
-
-    The holder's process id is written inside, so a lock left by a process that died
-    (killed, out of memory) is broken by the next caller instead of blocking it until
-    the timeout. ``on_wait`` is called once, when the lock is found taken.
-    """
+def _dir_lock(path: Path, *, timeout_s: float):
+    """Hold the lock ``path`` (a folder, made atomically) for the block, waiting up to ``timeout_s``."""
     deadline = time.monotonic() + timeout_s
-    waited = False
     while True:
         try:
             path.mkdir()
             break
         except FileExistsError:
-            if _break_if_stale(path):
-                continue
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"{path} has been held for over {timeout_s:.0f} s; if no process "
+                    "is fetching, delete it"
+                ) from None
+            time.sleep(_LOCK_POLL_S)
+    try:
+        yield
+    finally:
+        shutil.rmtree(path, ignore_errors=True)
+
+
+def _try_lock(fd: int) -> bool:
+    """Take the OS lock on the open file ``fd`` without waiting; False if another process holds it."""
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:  # held elsewhere (EWOULDBLOCK, EACCES, EDEADLK)
+        return False
+    return True
+
+
+def _unlock(fd: int) -> None:
+    if os.name == "nt":
+        import msvcrt
+
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    # POSIX: closing the file drops the lock
+
+
+@contextmanager
+def _file_lock(
+    path: Path,
+    *,
+    timeout_s: float,
+    on_wait: Optional[Callable[[], Any]] = None,
+):
+    """Hold an OS lock on the file ``path`` for the block, waiting up to ``timeout_s``.
+
+    The kernel releases the lock when its holder dies (killed, out of memory), so
+    there is never a stale lock to break: unlike :func:`_dir_lock`, a holder that
+    crashed cannot block anyone. The (empty) file stays; only its lock matters.
+    ``on_wait`` is called once, when the lock is found held.
+    """
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        deadline, waited = time.monotonic() + timeout_s, False
+        while not _try_lock(fd):
             if not waited and on_wait is not None:
                 waited = True
                 on_wait()
             if time.monotonic() >= deadline:
                 raise TimeoutError(
-                    f"{path} has been held for over {timeout_s:.0f} s; if no process "
-                    "is using it, delete it"
-                ) from None
+                    f"{path} has been locked by another process for over "
+                    f"{timeout_s:.0f} s"
+                )
             time.sleep(_LOCK_POLL_S)
-    try:
-        (path / "pid").write_text(str(os.getpid()))
-        yield
+        try:
+            yield
+        finally:
+            _unlock(fd)
     finally:
-        shutil.rmtree(path, ignore_errors=True)
+        os.close(fd)
 
 
 def ensure_git_source(
@@ -733,10 +750,10 @@ def ensure_env(
     effect; a non-empty folder ps did not build raises instead (a provisional marker,
     written right after ``uv venv``, makes a half-built one count as ps's). The
     host's uv pins (:data:`HOST_UV_VARS`) are cleared for the build: they are for the
-    host, and an isolated environment exists precisely to differ. The build holds a
-    lock (``<path>.lock``): another process building the same folder waits (logging
-    that it does), then finds the environment ready; a lock left by a process that
-    died is broken.
+    host, and an isolated environment exists precisely to differ. The build holds an OS
+    lock on ``<path>.lock`` (a file that stays): another process building the same
+    folder waits (logging that it does), then finds the environment ready, and the
+    kernel drops the lock if the builder dies.
 
     Args:
         spec: What to install.
@@ -752,7 +769,7 @@ def ensure_env(
     path.parent.mkdir(parents=True, exist_ok=True)
     lock = path.with_name(path.name + ".lock")
     wait = lambda: log(f"Waiting for another process building {path} (lock {lock})")  # noqa: E731
-    with _dir_lock(lock, timeout_s=lock_timeout_s, on_wait=wait):
+    with _file_lock(lock, timeout_s=lock_timeout_s, on_wait=wait):
         if not is_env_ready(spec, path, marker=marker):  # not built while we waited
             _build_env(spec, path, run=run, log=log, marker=marker)
     return venv_python(path)

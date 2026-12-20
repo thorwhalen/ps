@@ -264,10 +264,9 @@ def test_two_builders_of_the_same_environment_build_it_once(tmp_path, fake_uv):
     import threading
 
     path, spec = tmp_path / "demo", EnvSpec("demo", ("numpy",))
-    barrier, seen_lock, logs = threading.Barrier(2), [], []
+    barrier, logs = threading.Barrier(2), []
 
     def slow(cmd, **kw):
-        seen_lock.append(path.with_name("demo.lock").is_dir())
         time.sleep(0.5)  # long enough for the other thread to find the lock taken
         return fake_uv(cmd, **kw)
 
@@ -289,27 +288,47 @@ def test_two_builders_of_the_same_environment_build_it_once(tmp_path, fake_uv):
     assert not errors
     assert results == [venv_python(path)] * 2
     assert [c[:2] for c in fake_uv.commands] == [["uv", "venv"], ["uv", "pip"]]
-    assert all(seen_lock) and not path.with_name("demo.lock").exists()
-    assert sum("Waiting for another process" in m for m in logs) <= 1
+    assert sum("Waiting for another process" in m for m in logs) == 1
 
 
-def test_a_lock_left_by_a_dead_process_is_broken(tmp_path, fake_uv):
-    proc = subprocess.Popen([sys.executable, "-c", "pass"])
-    proc.wait()  # its pid is now gone
-    lock = tmp_path / "demo.lock"
-    lock.mkdir()
-    (lock / "pid").write_text(str(proc.pid))
-    _build(EnvSpec("demo", ()), tmp_path / "demo", fake_uv, lock_timeout_s=5)
-    assert is_env_ready(EnvSpec("demo", ()), tmp_path / "demo") and not lock.exists()
+HOLDER = """
+import sys, time
+from pathlib import Path
+from ps.isolated import _file_lock
+with _file_lock(Path(sys.argv[1]), timeout_s=5):
+    print("held", flush=True)
+    time.sleep(120)
+"""
+
+
+def _hold_lock(lock):
+    holder = subprocess.Popen(
+        [sys.executable, "-c", HOLDER, str(lock)],
+        stdout=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": os.getcwd()},
+    )
+    assert holder.stdout.readline().strip() == "held"
+    return holder
 
 
 def test_a_lock_held_by_a_live_process_times_out(tmp_path, fake_uv):
-    lock = tmp_path / "demo.lock"
-    lock.mkdir()
-    (lock / "pid").write_text(str(os.getpid()))
-    with pytest.raises(TimeoutError, match="demo.lock"):
-        _build(EnvSpec("demo", ()), tmp_path / "demo", fake_uv, lock_timeout_s=0)
-    assert lock.exists() and not fake_uv.commands
+    holder = _hold_lock(tmp_path / "demo.lock")
+    try:
+        logs = []
+        with pytest.raises(TimeoutError, match="demo.lock"):
+            ensure_env(EnvSpec("demo", ()), tmp_path / "demo", run=fake_uv,
+                       log=logs.append, lock_timeout_s=0.6)
+        assert not fake_uv.commands and any("Waiting for another" in m for m in logs)
+    finally:
+        holder.kill()
+        holder.wait()
+
+
+def test_a_lock_held_by_a_killed_process_is_free_at_once(tmp_path, fake_uv):
+    holder = _hold_lock(tmp_path / "demo.lock")
+    holder.kill()  # no cleanup runs: the kernel drops its lock
+    holder.wait()
+    _build(EnvSpec("demo", ()), tmp_path / "demo", fake_uv, lock_timeout_s=5)
+    assert is_env_ready(EnvSpec("demo", ()), tmp_path / "demo")
 
 
 def test_a_changed_python_rebuilds_the_venv_from_scratch(tmp_path, fake_uv):
