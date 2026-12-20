@@ -26,7 +26,7 @@ What the cap is, and is not:
 - A process it cannot read (another user's) would count as 0 forever: it raises.
 
 >>> import sys
->>> int(run_capped([sys.executable, "-c", "pass"], max_bytes=2**40, report=None))
+>>> int(run_capped([sys.executable, "-c", "pass"], max_bytes=2**40, report=None, measure=lambda pid: 0))
 0
 
 From a shell: ``python -m ps capped --max-gb 8 -- python job.py``.

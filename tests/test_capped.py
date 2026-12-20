@@ -39,7 +39,8 @@ def _alive(pid):
 def test_a_command_under_the_cap_returns_its_code_and_what_was_seen():
     lines = []
     code = run_capped(
-        [sys.executable, "-c", "raise SystemExit(3)"], max_bytes=2**40, report=lines.append
+        [sys.executable, "-c", "raise SystemExit(3)"], max_bytes=2**40, report=lines.append,
+        measure=lambda pid: 1,
     )
     assert code == 3 and isinstance(code, CappedExit) and not code.killed
     assert "done" in lines[0] and "killed" not in lines[0]
@@ -73,7 +74,7 @@ def test_it_reads_the_tree_at_every_interval_while_under_the_cap():
 
 def test_a_fast_command_does_not_wait_a_whole_interval():
     started = time.monotonic()
-    run_capped([sys.executable, "-c", "pass"], max_bytes=2**40, every=30, report=None)
+    run_capped([sys.executable, "-c", "pass"], max_bytes=2**40, every=30, report=None, measure=lambda pid: 1)
     assert time.monotonic() - started < 10
 
 
