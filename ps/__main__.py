@@ -1,0 +1,40 @@
+"""``python -m ps capped --max-gb 8 -- <command>``: run a command under a memory cap."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from typing import Optional, Sequence
+
+from ps.capped import DFLT_EVERY_S, DFLT_NICE, run_capped
+
+_GIB = 2**30
+
+
+def _exit_code(returncode: int) -> int:
+    """A shell's exit status: a signal's death (negative) is ``128 + signal``."""
+    return 128 - returncode if returncode < 0 else returncode
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m ps", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    capped = sub.add_parser(
+        "capped",
+        help="run a command niced, and kill it if its process tree passes a memory cap",
+    )
+    capped.add_argument("--max-gb", type=float, required=True, help="cap, in GiB")
+    capped.add_argument("--nice", type=int, default=DFLT_NICE)
+    capped.add_argument("--every", type=float, default=DFLT_EVERY_S, help="seconds between readings")
+    capped.add_argument("cmd", nargs=argparse.REMAINDER, help="-- then the command")
+    args = parser.parse_args(argv)
+    cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
+    if not cmd:
+        parser.error("capped needs a command after --")
+    return _exit_code(
+        run_capped(cmd, max_bytes=int(args.max_gb * _GIB), nice=args.nice, every=args.every)
+    )
+
+
+if __name__ == "__main__":
+    sys.exit(main())
