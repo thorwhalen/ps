@@ -6,6 +6,7 @@ real ``uv`` build is skipped when uv is missing.
 import hashlib
 import io
 import json
+import errno
 import os
 import re
 import shutil
@@ -257,6 +258,106 @@ def test_ensure_env_builds_once_then_reuses(tmp_path, fake_uv, monkeypatch):
     assert fake_uv.commands[1][-3:] == ["--torch-backend", "cpu", "numpy"]
     _build(spec, path, fake_uv)
     assert len(fake_uv.commands) == 2  # ready: nothing runs
+
+
+def test_two_builders_of_the_same_environment_build_it_once(tmp_path, fake_uv):
+    """The second caller waits for the first's build, then finds the environment ready."""
+    import threading
+
+    path, spec = tmp_path / "demo", EnvSpec("demo", ("numpy",))
+    barrier, logs = threading.Barrier(2), []
+
+    def slow(cmd, **kw):
+        time.sleep(0.5)  # long enough for the other thread to find the lock taken
+        return fake_uv(cmd, **kw)
+
+    slow.commands = fake_uv.commands
+    results, errors = [], []
+
+    def build():
+        try:
+            barrier.wait(10)
+            results.append(ensure_env(spec, path, run=slow, log=logs.append))
+        except Exception as e:  # pragma: no cover - the failure being tested
+            errors.append(e)
+
+    threads = [threading.Thread(target=build) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    assert not errors
+    assert results == [venv_python(path)] * 2
+    assert [c[:2] for c in fake_uv.commands] == [["uv", "venv"], ["uv", "pip"]]
+    assert sum("Waiting for another process" in m for m in logs) == 1
+
+
+HOLDER = """
+import sys, time
+from pathlib import Path
+from ps.isolated import _file_lock
+with _file_lock(Path(sys.argv[1]), timeout_s=5):
+    print("held", flush=True)
+    time.sleep(120)
+"""
+
+
+def _hold_lock(lock):
+    holder = subprocess.Popen(
+        [sys.executable, "-c", HOLDER, str(lock)],
+        stdout=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": str(Path(isolated.__file__).resolve().parents[1])},
+    )
+    assert holder.stdout.readline().strip() == "held"
+    return holder
+
+
+def test_a_lock_held_by_a_live_process_times_out(tmp_path, fake_uv):
+    holder = _hold_lock(tmp_path / "demo.lock")
+    try:
+        logs = []
+        with pytest.raises(TimeoutError, match="demo.lock"):
+            ensure_env(EnvSpec("demo", ()), tmp_path / "demo", run=fake_uv,
+                       log=logs.append, lock_timeout_s=0.6)
+        assert not fake_uv.commands and any("Waiting for another" in m for m in logs)
+    finally:
+        holder.kill()
+        holder.wait()
+        holder.stdout.close()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="flock and unlinking an open file are POSIX")
+def test_a_filesystem_without_locks_raises_instead_of_waiting(tmp_path, fake_uv, monkeypatch):
+    import fcntl
+
+    def no_locks(fd, op):
+        raise OSError(errno.ENOLCK, "No locks available")
+
+    monkeypatch.setattr(fcntl, "flock", no_locks)
+    with pytest.raises(OSError, match="No locks"):
+        _build(EnvSpec("demo", ()), tmp_path / "demo", fake_uv)
+    assert not fake_uv.commands
+
+
+@pytest.mark.skipif(os.name == "nt", reason="flock and unlinking an open file are POSIX")
+def test_a_lock_on_a_file_that_was_deleted_is_not_taken_as_the_lock(tmp_path):
+    path = tmp_path / "x.lock"
+    fd = os.open(path, os.O_RDWR | os.O_CREAT)
+    try:
+        assert isolated._is_file_at(fd, path)
+        path.unlink()
+        assert not isolated._is_file_at(fd, path)
+        path.touch()  # a new file at the same path is another file
+        assert not isolated._is_file_at(fd, path)
+    finally:
+        os.close(fd)
+
+
+def test_a_lock_held_by_a_killed_process_is_free_at_once(tmp_path, fake_uv):
+    holder = _hold_lock(tmp_path / "demo.lock")
+    holder.kill()  # no cleanup runs: the kernel drops its lock
+    holder.wait()
+    _build(EnvSpec("demo", ()), tmp_path / "demo", fake_uv, lock_timeout_s=5)
+    assert is_env_ready(EnvSpec("demo", ()), tmp_path / "demo")
 
 
 def test_a_changed_python_rebuilds_the_venv_from_scratch(tmp_path, fake_uv):

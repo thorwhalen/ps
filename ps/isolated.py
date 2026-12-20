@@ -101,6 +101,7 @@ foley (``foley/sources/stable_audio_3/adapter.py``): ``_run_process`` ->
 from __future__ import annotations
 
 import atexit
+import errno
 import hashlib
 import importlib.util
 import json
@@ -191,6 +192,8 @@ def clean_environ(base: Optional[Mapping[str, str]] = None) -> dict:
 _FULL_SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 #: Seconds :func:`ensure_git_source` waits for another process fetching the same source.
 DFLT_SOURCE_LOCK_TIMEOUT_S = 900
+#: Seconds :func:`ensure_env` waits for another process building the same environment.
+DFLT_ENV_LOCK_TIMEOUT_S = 3600
 _LOCK_POLL_S = 0.5
 #: The variables that point git at another repository (``git rev-parse
 #: --local-env-vars``): a caller's (a git hook's, say) must not reach our commands.
@@ -386,6 +389,95 @@ def _dir_lock(path: Path, *, timeout_s: float):
         yield
     finally:
         shutil.rmtree(path, ignore_errors=True)
+
+
+#: errno values that mean "another process holds the lock" (anything else is an error).
+_CONTENTION = {errno.EWOULDBLOCK, errno.EAGAIN, errno.EACCES, errno.EDEADLK}
+
+
+def _try_lock(fd: int) -> bool:
+    """Take the OS lock on the open file ``fd`` without waiting; False if another process holds it.
+
+    Any other failure (a filesystem with no lock support: ``ENOLCK``, ``EOPNOTSUPP``)
+    raises, rather than reading as a holder that does not exist.
+    """
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as e:
+        if e.errno in _CONTENTION:
+            return False
+        raise
+    return True
+
+
+def _unlock(fd: int) -> None:
+    if os.name == "nt":
+        import msvcrt
+
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    # POSIX: closing the file drops the lock
+
+
+def _is_file_at(fd: int, path: Path) -> bool:
+    """Whether the open file ``fd`` is still the file at ``path`` (not deleted or replaced)."""
+    try:
+        here, there = os.fstat(fd), os.stat(path)
+    except OSError:
+        return False
+    return (here.st_dev, here.st_ino) == (there.st_dev, there.st_ino)
+
+
+@contextmanager
+def _file_lock(
+    path: Path,
+    *,
+    timeout_s: float,
+    on_wait: Optional[Callable[[], Any]] = None,
+):
+    """Hold an OS lock on the file ``path`` for the block, waiting up to ``timeout_s``.
+
+    The kernel releases the lock when its holder dies (killed, out of memory), so
+    there is never a stale lock to break: unlike :func:`_dir_lock`, a holder that
+    crashed cannot block anyone. The (empty) file stays; only its lock matters.
+    ``on_wait`` is called once, when the lock is found held.
+    """
+    deadline, waited = time.monotonic() + timeout_s, False
+    while True:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            if _try_lock(fd):
+                if _is_file_at(fd, path):
+                    break
+                _unlock(fd)  # the file was replaced or removed under us: lock the new one
+                continue
+            if not waited and on_wait is not None:
+                waited = True
+                on_wait()
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"{path} has been locked by another process for over "
+                    f"{timeout_s:.0f} s"
+                )
+        except BaseException:
+            os.close(fd)
+            raise
+        os.close(fd)
+        time.sleep(_LOCK_POLL_S)
+    try:
+        yield
+    finally:
+        try:
+            _unlock(fd)
+        finally:
+            os.close(fd)
 
 
 def ensure_git_source(
@@ -679,6 +771,7 @@ def ensure_env(
     run: Callable = subprocess.run,
     log: Callable[[str], Any] = _log_to_stderr,
     marker: str = DFLT_ENV_MARKER,
+    lock_timeout_s: float = DFLT_ENV_LOCK_TIMEOUT_S,
 ) -> Path:
     """Build ``spec``'s environment at ``path`` unless it was built from this spec; return its Python.
 
@@ -687,7 +780,11 @@ def ensure_env(
     effect; a non-empty folder ps did not build raises instead (a provisional marker,
     written right after ``uv venv``, makes a half-built one count as ps's). The
     host's uv pins (:data:`HOST_UV_VARS`) are cleared for the build: they are for the
-    host, and an isolated environment exists precisely to differ.
+    host, and an isolated environment exists precisely to differ. The build holds an OS
+    lock on ``<path>.lock`` (a file that stays): another process building the same
+    folder waits (logging that it does), then finds the environment ready, and the
+    kernel drops the lock if the builder dies (a process the builder forked without
+    exec would keep it). The lock is not re-entrant.
 
     Args:
         spec: What to install.
@@ -695,10 +792,21 @@ def ensure_env(
         run: Runs each command (seam; ``subprocess.run`` signature).
         log: Receives a notice, with the commands, before a build.
         marker: The marker file name (a host may keep its own).
+        lock_timeout_s: How long to wait for another process building the same folder.
     """
     path = Path(path).expanduser()
     if is_env_ready(spec, path, marker=marker):
         return venv_python(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock = path.with_name(path.name + ".lock")
+    wait = lambda: log(f"Waiting for another process building {path} (lock {lock})")  # noqa: E731
+    with _file_lock(lock, timeout_s=lock_timeout_s, on_wait=wait):
+        if not is_env_ready(spec, path, marker=marker):  # not built while we waited
+            _build_env(spec, path, run=run, log=log, marker=marker)
+    return venv_python(path)
+
+
+def _build_env(spec: EnvSpec, path: Path, *, run, log, marker: str) -> None:
     commands = _env_commands(spec, path, _find_uv())
     shown = "\n".join(_shown(c) for c in commands)
     log(f"Building the {spec.name!r} environment in {path} (one-time):\n{shown}")
@@ -710,7 +818,6 @@ def ensure_env(
     for command in install:
         run(command, check=True, env=env)
     _write_marker(path, marker, spec, spec.digest())
-    return venv_python(path)
 
 
 # --------------------------------------------------------------------------------------
