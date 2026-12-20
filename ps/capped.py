@@ -15,8 +15,11 @@ What the cap is, and is not:
   command exits, whatever it left in its session is killed.
 - It samples: a job can pass the cap and grow by what it allocates in ``every``
   seconds before it is stopped.
-- On Linux the footprint is ``VmRSS + VmSwap``, which counts memory shared between
-  forked workers once per worker: the cap errs towards killing too early there.
+- On Linux the tree's footprint is the proportional set size (``Pss + SwapPss``, each
+  shared page charged once across its sharers), so forked workers are not counted
+  once per worker; where ``smaps_rollup`` is unreadable it falls back to ``VmRSS +
+  VmSwap``, which does, and the cap errs towards killing too early. The cost of the
+  two errors is :data:`ERROR_COSTS`.
 - It needs a footprint reader (macOS, Linux); elsewhere it refuses to start rather
   than run without a cap.
 - It cannot survive its own SIGKILL (the job, in a session of its own, would run on
@@ -47,7 +50,7 @@ from typing import Any, Callable, Optional, Sequence
 from ps.memory import footprint
 from ps.util import NEW_PROCESS_GROUP, descendants, kill_process_tree
 
-__all__ = ["run_capped", "CappedExit", "tree_footprint", "DFLT_NICE", "DFLT_EVERY_S"]
+__all__ = ["run_capped", "CappedExit", "tree_footprint", "ERROR_COSTS", "DFLT_NICE", "DFLT_EVERY_S"]
 
 #: The lowest priority: the capped job yields to everything else on the machine.
 DFLT_NICE = 19
@@ -93,9 +96,26 @@ class _Terminated(BaseException):
         self.signum = signum
 
 
+#: What each error of the watchdog costs, a wrong kill = 1 (data, for the job's owner to
+#: revise; the defaults assume a shared machine where one runaway tree can freeze
+#: everyone). A wrong kill loses the job's work; a missed kill risks the machine's
+#: memory, so the cap errs towards killing. The proportional footprint moves errors
+#: from wrong kills towards missed ones when the tree shares pages with processes
+#: outside it (tmpfs, a weights file mapped by two jobs): their exit raises its share.
+ERROR_COSTS = {
+    "wrong_kill": 1,  # the tree was within the cap (shared pages counted twice, say)
+    "missed_kill": 10,  # the tree was over the cap and kept running
+}
+
+
 def tree_footprint(pid: int) -> int:
-    """Bytes of memory the process ``pid`` and all it started cost (those readable); 0 if gone."""
-    return sum(footprint(p) or 0 for p in [pid, *descendants(pid)])
+    """Bytes of memory the process ``pid`` and all it started cost (those readable); 0 if gone.
+
+    Proportional on Linux (:func:`ps.memory.footprint`), so shared pages count once.
+    """
+    return sum(
+        footprint(p, proportional=True) or 0 for p in [pid, *descendants(pid)]
+    )
 
 
 def _log_to_stderr(message: str) -> None:

@@ -147,8 +147,10 @@ def test_tree_footprint_counts_the_children():
             time.sleep(0.05)
         kids = descendants(parent.pid)
         assert kids
-        # more than the parent alone (readings drift a little between two calls)
-        assert tree_footprint(parent.pid) > 1.5 * min(footprint(p) or 0 for p in [parent.pid, *kids])
+        # more than any one of them alone (shared pages are charged proportionally on
+        # Linux, so the sum is not twice one process: the child shares the interpreter)
+        alone = [footprint(p, proportional=True) or 0 for p in [parent.pid, *kids]]
+        assert tree_footprint(parent.pid) > max(alone)
         assert tree_footprint(2**22 + 7) == 0  # no such process
     finally:
         kill_process_tree(parent)
@@ -268,3 +270,13 @@ print("rc", int(code), flush=True)
 
 def test_run_capped_is_reachable_from_the_package():
     assert ps.run_capped is run_capped and "run_capped" in dir(ps)
+
+
+def test_tree_footprint_asks_for_the_proportional_figure(monkeypatch):
+    from ps import capped
+
+    seen = []
+    monkeypatch.setattr(capped, "descendants", lambda pid: [pid + 1])
+    monkeypatch.setattr(capped, "footprint", lambda p, **kw: seen.append((p, kw)) or 5)
+    assert capped.tree_footprint(10) == 10
+    assert seen == [(10, {"proportional": True}), (11, {"proportional": True})]
