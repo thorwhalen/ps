@@ -50,7 +50,14 @@ from typing import Any, Callable, Optional, Sequence
 from ps.memory import footprint
 from ps.util import NEW_PROCESS_GROUP, descendants, kill_process_tree
 
-__all__ = ["run_capped", "CappedExit", "tree_footprint", "ERROR_COSTS", "DFLT_NICE", "DFLT_EVERY_S"]
+__all__ = [
+    "run_capped",
+    "CappedExit",
+    "tree_footprint",
+    "ERROR_COSTS",
+    "DFLT_NICE",
+    "DFLT_EVERY_S",
+]
 
 #: The lowest priority: the capped job yields to everything else on the machine.
 DFLT_NICE = 19
@@ -113,9 +120,7 @@ def tree_footprint(pid: int) -> int:
 
     Proportional on Linux (:func:`ps.memory.footprint`), so shared pages count once.
     """
-    return sum(
-        footprint(p, proportional=True) or 0 for p in [pid, *descendants(pid)]
-    )
+    return sum(footprint(p, proportional=True) or 0 for p in [pid, *descendants(pid)])
 
 
 def _log_to_stderr(message: str) -> None:
