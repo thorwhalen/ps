@@ -191,6 +191,8 @@ def clean_environ(base: Optional[Mapping[str, str]] = None) -> dict:
 _FULL_SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 #: Seconds :func:`ensure_git_source` waits for another process fetching the same source.
 DFLT_SOURCE_LOCK_TIMEOUT_S = 900
+#: Seconds :func:`ensure_env` waits for another process building the same environment.
+DFLT_ENV_LOCK_TIMEOUT_S = 3600
 _LOCK_POLL_S = 0.5
 #: The variables that point git at another repository (``git rev-parse
 #: --local-env-vars``): a caller's (a git hook's, say) must not reach our commands.
@@ -367,22 +369,65 @@ def _rmtree(path: Path) -> None:
             shutil.rmtree(path, onerror=clear_and_retry)
 
 
+def _holder_alive(pid: int) -> bool:
+    """Whether process ``pid`` exists (a lock whose holder is gone is stale)."""
+    from ps.util import _pid_alive, start_time
+
+    if os.name == "nt":  # os.kill(pid, 0) is not a liveness probe there
+        return start_time(pid) is not None
+    return _pid_alive(pid)
+
+
+def _break_if_stale(path: Path) -> bool:
+    """Remove the lock ``path`` if the process that made it (its ``pid`` file) is gone."""
+    try:
+        pid = int((path / "pid").read_text())
+    except (OSError, ValueError):  # not written yet (or unreadable): assume held
+        return False
+    if _holder_alive(pid):
+        return False
+    gone = path.with_name(f"{path.name}.stale-{os.getpid()}")
+    try:
+        path.rename(gone)  # one waiter wins; the others find no lock to break
+    except OSError:
+        return False
+    shutil.rmtree(gone, ignore_errors=True)
+    return True
+
+
 @contextmanager
-def _dir_lock(path: Path, *, timeout_s: float):
-    """Hold the lock ``path`` (a folder, made atomically) for the block, waiting up to ``timeout_s``."""
+def _dir_lock(
+    path: Path,
+    *,
+    timeout_s: float,
+    on_wait: Optional[Callable[[], Any]] = None,
+):
+    """Hold the lock ``path`` (a folder, made atomically) for the block, waiting up to ``timeout_s``.
+
+    The holder's process id is written inside, so a lock left by a process that died
+    (killed, out of memory) is broken by the next caller instead of blocking it until
+    the timeout. ``on_wait`` is called once, when the lock is found taken.
+    """
     deadline = time.monotonic() + timeout_s
+    waited = False
     while True:
         try:
             path.mkdir()
             break
         except FileExistsError:
+            if _break_if_stale(path):
+                continue
+            if not waited and on_wait is not None:
+                waited = True
+                on_wait()
             if time.monotonic() >= deadline:
                 raise TimeoutError(
                     f"{path} has been held for over {timeout_s:.0f} s; if no process "
-                    "is fetching, delete it"
+                    "is using it, delete it"
                 ) from None
             time.sleep(_LOCK_POLL_S)
     try:
+        (path / "pid").write_text(str(os.getpid()))
         yield
     finally:
         shutil.rmtree(path, ignore_errors=True)
@@ -679,7 +724,7 @@ def ensure_env(
     run: Callable = subprocess.run,
     log: Callable[[str], Any] = _log_to_stderr,
     marker: str = DFLT_ENV_MARKER,
-    lock_timeout_s: float = DFLT_SOURCE_LOCK_TIMEOUT_S,
+    lock_timeout_s: float = DFLT_ENV_LOCK_TIMEOUT_S,
 ) -> Path:
     """Build ``spec``'s environment at ``path`` unless it was built from this spec; return its Python.
 
@@ -689,8 +734,9 @@ def ensure_env(
     written right after ``uv venv``, makes a half-built one count as ps's). The
     host's uv pins (:data:`HOST_UV_VARS`) are cleared for the build: they are for the
     host, and an isolated environment exists precisely to differ. The build holds a
-    lock (``<path>.lock``): another process building the same folder waits, then
-    finds the environment ready.
+    lock (``<path>.lock``): another process building the same folder waits (logging
+    that it does), then finds the environment ready; a lock left by a process that
+    died is broken.
 
     Args:
         spec: What to install.
@@ -704,7 +750,9 @@ def ensure_env(
     if is_env_ready(spec, path, marker=marker):
         return venv_python(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with _dir_lock(path.with_name(path.name + ".lock"), timeout_s=lock_timeout_s):
+    lock = path.with_name(path.name + ".lock")
+    wait = lambda: log(f"Waiting for another process building {path} (lock {lock})")  # noqa: E731
+    with _dir_lock(lock, timeout_s=lock_timeout_s, on_wait=wait):
         if not is_env_ready(spec, path, marker=marker):  # not built while we waited
             _build_env(spec, path, run=run, log=log, marker=marker)
     return venv_python(path)

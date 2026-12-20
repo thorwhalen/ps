@@ -264,13 +264,20 @@ def test_two_builders_of_the_same_environment_build_it_once(tmp_path, fake_uv):
     import threading
 
     path, spec = tmp_path / "demo", EnvSpec("demo", ("numpy",))
-    slow = lambda cmd, **kw: (time.sleep(0.3), fake_uv(cmd, **kw))[1]
+    barrier, seen_lock, logs = threading.Barrier(2), [], []
+
+    def slow(cmd, **kw):
+        seen_lock.append(path.with_name("demo.lock").is_dir())
+        time.sleep(0.5)  # long enough for the other thread to find the lock taken
+        return fake_uv(cmd, **kw)
+
     slow.commands = fake_uv.commands
     results, errors = [], []
 
     def build():
         try:
-            results.append(_build(spec, path, slow))
+            barrier.wait(10)
+            results.append(ensure_env(spec, path, run=slow, log=logs.append))
         except Exception as e:  # pragma: no cover - the failure being tested
             errors.append(e)
 
@@ -282,7 +289,27 @@ def test_two_builders_of_the_same_environment_build_it_once(tmp_path, fake_uv):
     assert not errors
     assert results == [venv_python(path)] * 2
     assert [c[:2] for c in fake_uv.commands] == [["uv", "venv"], ["uv", "pip"]]
-    assert not path.with_name("demo.lock").exists()  # the lock is released
+    assert all(seen_lock) and not path.with_name("demo.lock").exists()
+    assert sum("Waiting for another process" in m for m in logs) <= 1
+
+
+def test_a_lock_left_by_a_dead_process_is_broken(tmp_path, fake_uv):
+    proc = subprocess.Popen([sys.executable, "-c", "pass"])
+    proc.wait()  # its pid is now gone
+    lock = tmp_path / "demo.lock"
+    lock.mkdir()
+    (lock / "pid").write_text(str(proc.pid))
+    _build(EnvSpec("demo", ()), tmp_path / "demo", fake_uv, lock_timeout_s=5)
+    assert is_env_ready(EnvSpec("demo", ()), tmp_path / "demo") and not lock.exists()
+
+
+def test_a_lock_held_by_a_live_process_times_out(tmp_path, fake_uv):
+    lock = tmp_path / "demo.lock"
+    lock.mkdir()
+    (lock / "pid").write_text(str(os.getpid()))
+    with pytest.raises(TimeoutError, match="demo.lock"):
+        _build(EnvSpec("demo", ()), tmp_path / "demo", fake_uv, lock_timeout_s=0)
+    assert lock.exists() and not fake_uv.commands
 
 
 def test_a_changed_python_rebuilds_the_venv_from_scratch(tmp_path, fake_uv):
