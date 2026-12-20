@@ -940,7 +940,7 @@ def test_a_pool_key_that_is_not_json_like_is_refused_by_name():
     pool = isolated.WorkerPool(lambda **k: object())
     from pathlib import Path as _P
 
-    assert pool.get(path=_P("/x")) is pool.get(path="/x")  # a Path is its string
+    assert pool.get(path=_P("/x")) is pool.get(path=str(_P("/x")))  # a Path is its string
     with pytest.raises(ValueError, match="JSON-like"):
         pool.get(opts={1: "a", "b": 2})
 
