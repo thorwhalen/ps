@@ -1,5 +1,5 @@
 {
-  "collection_duration_seconds": 1.7268564701080322,
+  "collection_duration_seconds": 2.391995668411255,
   "commit_message": "capped: nice the whole process group, accept any integral nice, Popen inside the guarded block (#37)",
   "commit_sha": "66f82c22df7bcd5b3112c2c35381edb41c9d4def",
   "metrics": {
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 11340,
-      "comment_lines_ratio": 0.05316680028693194,
-      "docs_lines": 16798,
-      "empty_lines": 24670,
-      "empty_lines_ratio": 0.11566357699105917,
-      "files_analyzed": 536,
-      "function_lines": 79582,
-      "function_lines_ratio": 0.3731146649413243,
-      "mean_lines_per_function": 16.009253671293504,
-      "num_classes": 1335,
-      "num_functions": 4971,
+      "comment_lines": 10959,
+      "comment_lines_ratio": 0.05292208732941211,
+      "docs_lines": 15903,
+      "empty_lines": 23633,
+      "empty_lines_ratio": 0.11412607809617632,
+      "files_analyzed": 525,
+      "function_lines": 75260,
+      "function_lines_ratio": 0.3634379316006529,
+      "mean_lines_per_function": 16.119083315485113,
+      "num_classes": 1274,
+      "num_functions": 4669,
       "pypi_version": "0.1.30",
-      "total_lines": 213291
+      "total_lines": 207078
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-20T21:54:54.358398Z",
+  "timestamp": "2026-12-20T21:55:07.225837Z",
   "workflow_status": {}
 }
