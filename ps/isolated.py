@@ -679,6 +679,7 @@ def ensure_env(
     run: Callable = subprocess.run,
     log: Callable[[str], Any] = _log_to_stderr,
     marker: str = DFLT_ENV_MARKER,
+    lock_timeout_s: float = DFLT_SOURCE_LOCK_TIMEOUT_S,
 ) -> Path:
     """Build ``spec``'s environment at ``path`` unless it was built from this spec; return its Python.
 
@@ -687,7 +688,9 @@ def ensure_env(
     effect; a non-empty folder ps did not build raises instead (a provisional marker,
     written right after ``uv venv``, makes a half-built one count as ps's). The
     host's uv pins (:data:`HOST_UV_VARS`) are cleared for the build: they are for the
-    host, and an isolated environment exists precisely to differ.
+    host, and an isolated environment exists precisely to differ. The build holds a
+    lock (``<path>.lock``): another process building the same folder waits, then
+    finds the environment ready.
 
     Args:
         spec: What to install.
@@ -695,10 +698,19 @@ def ensure_env(
         run: Runs each command (seam; ``subprocess.run`` signature).
         log: Receives a notice, with the commands, before a build.
         marker: The marker file name (a host may keep its own).
+        lock_timeout_s: How long to wait for another process building the same folder.
     """
     path = Path(path).expanduser()
     if is_env_ready(spec, path, marker=marker):
         return venv_python(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _dir_lock(path.with_name(path.name + ".lock"), timeout_s=lock_timeout_s):
+        if not is_env_ready(spec, path, marker=marker):  # not built while we waited
+            _build_env(spec, path, run=run, log=log, marker=marker)
+    return venv_python(path)
+
+
+def _build_env(spec: EnvSpec, path: Path, *, run, log, marker: str) -> None:
     commands = _env_commands(spec, path, _find_uv())
     shown = "\n".join(_shown(c) for c in commands)
     log(f"Building the {spec.name!r} environment in {path} (one-time):\n{shown}")
@@ -710,7 +722,6 @@ def ensure_env(
     for command in install:
         run(command, check=True, env=env)
     _write_marker(path, marker, spec, spec.digest())
-    return venv_python(path)
 
 
 # --------------------------------------------------------------------------------------

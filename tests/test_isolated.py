@@ -259,6 +259,32 @@ def test_ensure_env_builds_once_then_reuses(tmp_path, fake_uv, monkeypatch):
     assert len(fake_uv.commands) == 2  # ready: nothing runs
 
 
+def test_two_builders_of_the_same_environment_build_it_once(tmp_path, fake_uv):
+    """The second caller waits for the first's build, then finds the environment ready."""
+    import threading
+
+    path, spec = tmp_path / "demo", EnvSpec("demo", ("numpy",))
+    slow = lambda cmd, **kw: (time.sleep(0.3), fake_uv(cmd, **kw))[1]
+    slow.commands = fake_uv.commands
+    results, errors = [], []
+
+    def build():
+        try:
+            results.append(_build(spec, path, slow))
+        except Exception as e:  # pragma: no cover - the failure being tested
+            errors.append(e)
+
+    threads = [threading.Thread(target=build) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    assert not errors
+    assert results == [venv_python(path)] * 2
+    assert [c[:2] for c in fake_uv.commands] == [["uv", "venv"], ["uv", "pip"]]
+    assert not path.with_name("demo.lock").exists()  # the lock is released
+
+
 def test_a_changed_python_rebuilds_the_venv_from_scratch(tmp_path, fake_uv):
     path = tmp_path / "demo"
     _build(EnvSpec("demo", ("numpy",), python="3.11"), path, fake_uv)
