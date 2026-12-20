@@ -897,6 +897,7 @@ def test_a_pool_makes_each_key_once_even_across_threads():
         t.start()
     for t in threads:
         t.join(10)
+    assert not any(t.is_alive() for t in threads)
     assert len(made) == 1 and len({id(w) for w in got}) == 1
     assert pool.get(threads=2, model="m") is got[0]  # keyword order is not the key
     assert pool.get(model="m", threads=3) is not got[0]
@@ -930,7 +931,8 @@ def test_a_failed_make_is_not_cached_and_a_failed_close_does_not_stop_the_others
     pool.get(a=1)  # tried again
     pool.get(bad=True)
     pool.get(c=3)
-    pool.close()
+    with pytest.warns(UserWarning, match="stuck"):
+        pool.close()
     assert sorted(closed) == [False, False, True]
 
 
@@ -941,3 +943,29 @@ def test_a_pool_key_that_is_not_json_like_is_refused_by_name():
     assert pool.get(path=_P("/x")) is pool.get(path="/x")  # a Path is its string
     with pytest.raises(ValueError, match="JSON-like"):
         pool.get(opts={1: "a", "b": 2})
+
+
+def test_a_make_that_asks_its_own_pool_fails_instead_of_hanging():
+    pool = isolated.WorkerPool(lambda **k: pool.get(other=1))
+    with pytest.raises(RuntimeError, match="same pool"):
+        pool.get(a=1)
+    assert pool.get.__self__ is pool  # still usable: the lock was released
+    pool._make = lambda **k: object()
+    assert pool.get(a=1) is pool.get(a=1)
+
+
+def test_a_pool_can_be_given_its_own_idea_of_a_key():
+    pool = isolated.WorkerPool(lambda **k: object(), key=lambda k: k["model"])
+    assert pool.get(model="m", threads=1) is pool.get(model="m", threads=8)
+    assert pool.get(model="n") is not pool.get(model="m")
+
+
+def test_a_worker_that_fails_to_close_is_a_warning():
+    class Stuck:
+        def close(self):
+            raise RuntimeError("stuck")
+
+    pool = isolated.WorkerPool(lambda **k: Stuck())
+    pool.get(a=1)
+    with pytest.warns(UserWarning, match="stuck"):
+        pool.close()
