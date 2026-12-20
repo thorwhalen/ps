@@ -136,18 +136,40 @@ def test_unsupported_platform_answers_none(monkeypatch):
 def test_proportional_reads_pss_and_swappss_from_a_smaps_rollup():
     text = "Rss:   100 kB\nPss:    60 kB\nSwap:   10 kB\nSwapPss: 4 kB\n"
     assert memory._linux_proportional(text) == (60 + 4) * 1024
-    assert memory._linux_proportional("Pss: 60 kB\nSwap: 10 kB\n") == 70 * 1024  # no SwapPss
+    assert memory._linux_proportional("Pss: 60 kB\nSwap: 10 kB\n") == 60 * 1024  # no SwapPss: Swap is not proportional
     assert memory._linux_proportional("Rss: 100 kB\n") is None  # an old kernel
     assert memory._linux_proportional(None) is None
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="/proc is Linux")
-def test_proportional_footprint_falls_back_without_smaps_rollup(monkeypatch):
-    real = memory._read
-    monkeypatch.setattr(memory, "_read", lambda p: None if p.endswith("smaps_rollup") else real(p))
-    mine = os.getpid()
-    assert memory.footprint(mine, proportional=True) == memory.footprint(mine)
+def _fake_linux(monkeypatch, files):
+    monkeypatch.setattr(memory, "_DARWIN", False)
+    monkeypatch.setattr(memory, "_LINUX", True)
+    monkeypatch.setattr(memory, "_read", lambda path: files.get(path.rsplit("/", 1)[1]))
 
 
-def test_proportional_is_ignored_where_there_is_no_smaps():
-    assert memory.footprint(os.getpid(), proportional=True) is not None or sys.platform not in ("darwin", "linux")
+STATUS = "VmRSS:   100 kB\nVmSwap:   10 kB\n"
+ROLLUP = "Rss: 100 kB\nPss: 60 kB\nSwapPss: 4 kB\n"
+
+
+def test_proportional_footprint_reads_the_rollup_on_linux(monkeypatch):
+    _fake_linux(monkeypatch, {"status": STATUS, "smaps_rollup": ROLLUP})
+    assert memory.footprint(7, proportional=True) == 64 * 1024
+    assert memory.footprint(7) == 110 * 1024  # the plain figure is unchanged
+
+
+def test_proportional_footprint_falls_back_without_a_rollup(monkeypatch):
+    _fake_linux(monkeypatch, {"status": STATUS})
+    assert memory.footprint(7, proportional=True) == 110 * 1024
+
+
+def test_proportional_footprint_is_none_for_a_gone_process(monkeypatch):
+    _fake_linux(monkeypatch, {"smaps_rollup": ROLLUP})
+    assert memory.footprint(7, proportional=True) is None
+
+
+def test_proportional_is_ignored_where_there_is_no_smaps(monkeypatch):
+    monkeypatch.setattr(memory, "_LINUX", False)
+    monkeypatch.setattr(memory, "_DARWIN", False)
+    assert memory.footprint(os.getpid(), proportional=True) is None
+
+

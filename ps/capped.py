@@ -50,7 +50,7 @@ from typing import Any, Callable, Optional, Sequence
 from ps.memory import footprint
 from ps.util import NEW_PROCESS_GROUP, descendants, kill_process_tree
 
-__all__ = ["run_capped", "CappedExit", "tree_footprint", "DFLT_NICE", "DFLT_EVERY_S"]
+__all__ = ["run_capped", "CappedExit", "tree_footprint", "ERROR_COSTS", "DFLT_NICE", "DFLT_EVERY_S"]
 
 #: The lowest priority: the capped job yields to everything else on the machine.
 DFLT_NICE = 19
@@ -96,10 +96,12 @@ class _Terminated(BaseException):
         self.signum = signum
 
 
-#: What each error of the watchdog costs, relative to a missed kill = 1 per the weights
-#: below (data, to be revised by the owner of the job; the defaults assume a shared
-#: machine where one runaway tree can freeze everyone). A wrong kill loses the job's
-#: work; a missed kill risks the machine's memory, so the cap errs towards killing.
+#: What each error of the watchdog costs, a wrong kill = 1 (data, for the job's owner to
+#: revise; the defaults assume a shared machine where one runaway tree can freeze
+#: everyone). A wrong kill loses the job's work; a missed kill risks the machine's
+#: memory, so the cap errs towards killing. The proportional footprint moves errors
+#: from wrong kills towards missed ones when the tree shares pages with processes
+#: outside it (tmpfs, a weights file mapped by two jobs): their exit raises its share.
 ERROR_COSTS = {
     "wrong_kill": 1,  # the tree was within the cap (shared pages counted twice, say)
     "missed_kill": 10,  # the tree was over the cap and kept running

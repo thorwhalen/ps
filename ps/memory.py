@@ -358,7 +358,7 @@ def _linux_proportional(text: Optional[str]) -> Optional[int]:
     fields = _kb_fields(text)
     if "Pss" not in fields:
         return None
-    return fields["Pss"] + fields.get("SwapPss", fields.get("Swap", 0))
+    return fields["Pss"] + fields.get("SwapPss", 0)
 
 
 def footprint(pid: int, *, proportional: bool = False) -> Optional[int]:
@@ -371,7 +371,8 @@ def footprint(pid: int, *, proportional: bool = False) -> Optional[int]:
     across the processes that share it (``Pss + SwapPss`` from ``smaps_rollup``), so
     the footprints of a forked tree add up to what the tree really uses; it falls
     back to the plain figure where the kernel has no ``smaps_rollup`` (before 4.14)
-    or it cannot be read. Slower: the kernel walks the process's mappings.
+    or it cannot be read. Slower, and not free for the process read: the kernel walks its page tables under
+    the process's ``mmap_lock`` (read side), so do not sample it more often than needed.
 
     >>> import os
     >>> mine = footprint(os.getpid())
