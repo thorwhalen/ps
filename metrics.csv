@@ -1,21 +1,21 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-20T08:37:26.887908Z
-commit_sha,979fbcd089644ef486a6f614a05f042e766cb1f5
-commit_message,Merge 1caec3ec6b04f52fcbb6533a1ddd480a41e8e8e7 into 33aa123c91496da819f8477650527099348e58e7
+timestamp,2026-12-20T08:37:29.004333Z
+commit_sha,1caec3ec6b04f52fcbb6533a1ddd480a41e8e8e7
+commit_message,"ps.isolated.WorkerPool: workers shared across threads, one per key, made once under a lock (ps#32)"
 python_version,3.10
-metrics.umpyre_stats.num_functions,4967
-metrics.umpyre_stats.num_classes,1335
-metrics.umpyre_stats.total_lines,213161
-metrics.umpyre_stats.empty_lines,24653
-metrics.umpyre_stats.comment_lines,11331
-metrics.umpyre_stats.docs_lines,16770
-metrics.umpyre_stats.function_lines,79492
-metrics.umpyre_stats.empty_lines_ratio,0.11565436454135607
-metrics.umpyre_stats.comment_lines_ratio,0.05315700339180244
-metrics.umpyre_stats.function_lines_ratio,0.37291999943704524
-metrics.umpyre_stats.mean_lines_per_function,16.004026575397624
-metrics.umpyre_stats.files_analyzed,536
+metrics.umpyre_stats.num_functions,4665
+metrics.umpyre_stats.num_classes,1274
+metrics.umpyre_stats.total_lines,206948
+metrics.umpyre_stats.empty_lines,23616
+metrics.umpyre_stats.comment_lines,10950
+metrics.umpyre_stats.docs_lines,15875
+metrics.umpyre_stats.function_lines,75170
+metrics.umpyre_stats.empty_lines_ratio,0.11411562324835224
+metrics.umpyre_stats.comment_lines_ratio,0.05291184258847633
+metrics.umpyre_stats.function_lines_ratio,0.36323134313933936
+metrics.umpyre_stats.mean_lines_per_function,16.113612004287244
+metrics.umpyre_stats.files_analyzed,525
 metrics.umpyre_stats.pypi_version,0.1.27
 metrics.workflow_status.last_run_status,success
 metrics.workflow_status.last_success_timestamp,2026-12-20T08:37:16Z
@@ -33,4 +33,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,2.8236796855926514
+collection_duration_seconds,1.965461015701294
