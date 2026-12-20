@@ -72,4 +72,4 @@ def __getattr__(name):
 
 
 def __dir__():
-    return sorted(set(globals()) | set(_commands()))
+    return sorted(set(globals()) | set(_PUBLIC) | set(_commands()))

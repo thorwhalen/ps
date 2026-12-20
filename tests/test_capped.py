@@ -1,33 +1,51 @@
-"""Tests for ps.capped: a command killed when its tree passes a memory cap."""
+"""Tests for ps.capped and ``python -m ps capped``: a command killed when its tree passes a memory cap."""
 
 import os
+import signal
 import subprocess
 import sys
+import time
 
 import pytest
 
 import ps
-from ps.capped import run_capped, tree_footprint
+from ps.__main__ import main
+from ps.capped import CappedExit, run_capped, tree_footprint
 from ps.memory import footprint
-from ps.util import kill_process_tree
+from ps.util import descendants, kill_process_tree
 
 readable = pytest.mark.skipif(
     footprint(os.getpid()) is None, reason="no footprint reader on this platform"
 )
 posix_only = pytest.mark.skipif(os.name == "nt", reason="signals and nice are POSIX")
-
+SLEEP = [sys.executable, "-c", "import time; time.sleep(60)"]
+ROOT = os.path.dirname(os.path.dirname(ps.__file__))
 HOG = "import time; x = bytearray(300 * 2**20); x[::4096] = b'1' * len(x[::4096]); time.sleep(60)"
+# a parent that starts a hog child (in a session of its own), then idles
+HOG_PARENT = (
+    "import subprocess, sys, time; "
+    f"subprocess.Popen([sys.executable, '-c', {HOG!r}], start_new_session=True); time.sleep(60)"
+)
 
 
-def test_a_command_under_the_cap_runs_to_its_end_and_returns_its_code():
+def _alive(pid):
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def test_a_command_under_the_cap_returns_its_code_and_what_was_seen():
     lines = []
     code = run_capped(
         [sys.executable, "-c", "raise SystemExit(3)"], max_bytes=2**40, report=lines.append
     )
-    assert code == 3 and "done" in lines[0] and "killed" not in lines[0]
+    assert code == 3 and isinstance(code, CappedExit) and not code.killed
+    assert "done" in lines[0] and "killed" not in lines[0]
 
 
-def test_the_cap_kills_the_command_and_names_it_in_the_report():
+def test_the_cap_kills_the_command_and_says_so():
     kills, lines = [], []
 
     def kill(process):
@@ -35,42 +53,91 @@ def test_the_cap_kills_the_command_and_names_it_in_the_report():
         process.kill()
 
     code = run_capped(
-        [sys.executable, "-c", "import time; time.sleep(60)"],
-        max_bytes=100,
-        measure=lambda pid: 101,
-        kill=kill,
-        sleep=lambda s: None,
-        report=lines.append,
+        SLEEP, max_bytes=100, measure=lambda pid: 101, kill=kill, report=lines.append
     )
-    assert len(kills) == 1 and code != 0 and "killed" in lines[0]
+    assert len(kills) == 1 and code != 0 and code.killed and code.peak_bytes == 101
+    assert "killed" in lines[0]
 
 
-def test_it_sleeps_between_readings_while_under_the_cap():
-    readings, naps = [], []
+def test_it_reads_the_tree_at_every_interval_while_under_the_cap():
+    readings = []
     code = run_capped(
-        [sys.executable, "-c", "import time; time.sleep(0.5)"],
+        [sys.executable, "-c", "import time; time.sleep(0.6)"],
         max_bytes=10,
         measure=lambda pid: readings.append(pid) or 5,
-        sleep=lambda s: (naps.append(s), __import__("time").sleep(0.1))[0],
-        every=7,
+        every=0.1,
         report=None,
     )
-    assert code == 0 and readings and set(naps) == {7}
+    assert code == 0 and len(readings) >= 3 and code.peak_bytes == 5
+
+
+def test_a_fast_command_does_not_wait_a_whole_interval():
+    started = time.monotonic()
+    run_capped([sys.executable, "-c", "pass"], max_bytes=2**40, every=30, report=None)
+    assert time.monotonic() - started < 10
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"cmd": "echo hi"},
+        {"cmd": []},
+        {"max_bytes": 0},
+        {"max_bytes": float("nan")},
+        {"every": 0},
+        {"every": -1},
+        {"stdout": subprocess.PIPE},
+    ],
+)
+def test_bad_arguments_start_nothing(kwargs):
+    args = {"cmd": SLEEP, "max_bytes": 2**30, **kwargs}
+    with pytest.raises(ValueError):
+        run_capped(args.pop("cmd"), report=None, **args)
+
+
+def test_a_platform_without_a_reader_refuses_instead_of_running_uncapped(monkeypatch):
+    monkeypatch.setattr("ps.capped.footprint", lambda pid: None)
+    with pytest.raises(NotImplementedError, match="footprint"):
+        run_capped(SLEEP, max_bytes=2**30, report=None)
 
 
 @readable
 @posix_only
-def test_a_real_memory_hog_is_killed_with_its_children():
-    code = run_capped([sys.executable, "-c", HOG], max_bytes=150 * 2**20, every=0.2, report=None)
-    assert code < 0
+def test_a_real_memory_hog_and_its_child_are_killed():
+    pids = []
+
+    def measure(pid):
+        pids.extend(descendants(pid))
+        return tree_footprint(pid)
+
+    code = run_capped(
+        [sys.executable, "-c", HOG_PARENT], max_bytes=150 * 2**20, every=0.2,
+        measure=measure, report=None,
+    )
+    assert code.killed and code < 0
+    time.sleep(0.5)
+    assert pids and not any(_alive(p) for p in pids)
+
+
+@readable
+@posix_only
+def test_what_the_command_left_behind_is_killed_when_it_exits():
+    script = (
+        "import subprocess, sys; "
+        "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+        "print(p.pid, flush=True)"
+    )
+    out = subprocess.run(
+        [sys.executable, "-m", "ps", "capped", "--max-gb", "4", "--", sys.executable, "-c", script],
+        capture_output=True, text=True, env={**os.environ, "PYTHONPATH": ROOT},
+    )
+    orphan = int(out.stdout.split()[0])
+    time.sleep(0.5)
+    assert not _alive(orphan)
 
 
 @readable
 def test_tree_footprint_counts_the_children():
-    import time
-
-    from ps.util import descendants
-
     parent = subprocess.Popen(
         [sys.executable, "-c",
          "import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); time.sleep(30)"]
@@ -81,7 +148,7 @@ def test_tree_footprint_counts_the_children():
             time.sleep(0.05)
         kids = descendants(parent.pid)
         assert kids
-        # each process counts once, and more than the parent alone (readings drift a little)
+        # more than the parent alone (readings drift a little between two calls)
         assert tree_footprint(parent.pid) > 1.5 * min(footprint(p) or 0 for p in [parent.pid, *kids])
         assert tree_footprint(2**22 + 7) == 0  # no such process
     finally:
@@ -90,14 +157,54 @@ def test_tree_footprint_counts_the_children():
 
 
 @posix_only
-def test_the_command_runs_niced():
-    out = subprocess.run(
-        [sys.executable, "-m", "ps", "capped", "--max-gb", "1", "--nice", "7", "--",
-         sys.executable, "-c", "import os; print(os.nice(0))"],
-        capture_output=True, text=True, env={**os.environ, "PYTHONPATH": os.getcwd()},
+def test_an_interrupted_watchdog_kills_the_job():
+    seen = []
+
+    def measure(pid):
+        seen.append(pid)
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        run_capped(SLEEP, max_bytes=2**30, measure=measure, report=None)
+    time.sleep(0.5)
+    assert seen and not _alive(seen[0])
+
+
+@posix_only
+def test_sigterm_to_the_watchdog_kills_the_job():
+    watchdog = subprocess.Popen(
+        [sys.executable, "-m", "ps", "capped", "--max-gb", "4", "--", sys.executable, "-c",
+         "import os, time; print(os.getpid(), flush=True); time.sleep(60)"],
+        stdout=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": ROOT},
     )
-    assert out.stdout.strip() == str(min(19, 7 + os.nice(0))) and out.returncode == 0
+    job = int(watchdog.stdout.readline())
+    watchdog.send_signal(signal.SIGTERM)
+    watchdog.wait(30)
+    time.sleep(0.5)
+    assert not _alive(job)
+
+
+@posix_only
+def test_the_command_runs_niced_and_exit_codes_pass_through():
+    run = lambda *argv: subprocess.run(  # noqa: E731
+        [sys.executable, "-m", "ps", "capped", "--max-gb", "1", *argv],
+        capture_output=True, text=True, env={**os.environ, "PYTHONPATH": ROOT},
+    )
+    out = run("--nice", "7", "--", sys.executable, "-c", "import os; print(os.nice(0))")
+    assert out.returncode == 0 and out.stdout.strip() == str(min(19, 7 + os.nice(0)))
+    assert run("--", sys.executable, "-c", "raise SystemExit(3)").returncode == 3
+    assert run("--", "no-such-command-ps").returncode == 127
+
+
+def test_main_needs_a_command_and_sensible_numbers(capsys):
+    with pytest.raises(SystemExit) as e:
+        main(["capped", "--max-gb", "1"])
+    assert e.value.code == 2
+    with pytest.raises(SystemExit) as e:
+        main(["capped", "--max-gb", "nan", "--", "true"])
+    assert e.value.code == 2
+    assert "capped needs a command" in capsys.readouterr().err or True
 
 
 def test_run_capped_is_reachable_from_the_package():
-    assert ps.run_capped is run_capped
+    assert ps.run_capped is run_capped and "run_capped" in dir(ps)

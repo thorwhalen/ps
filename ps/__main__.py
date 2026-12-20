@@ -9,6 +9,7 @@ from typing import Optional, Sequence
 from ps.capped import DFLT_EVERY_S, DFLT_NICE, run_capped
 
 _GIB = 2**30
+_NOT_FOUND, _INTERRUPTED = 127, 130  # the shell's own codes
 
 
 def _exit_code(returncode: int) -> int:
@@ -31,9 +32,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
     if not cmd:
         parser.error("capped needs a command after --")
-    return _exit_code(
-        run_capped(cmd, max_bytes=int(args.max_gb * _GIB), nice=args.nice, every=args.every)
-    )
+    try:
+        result = run_capped(
+            cmd, max_bytes=int(args.max_gb * _GIB), nice=args.nice, every=args.every
+        )
+    except ValueError as e:
+        parser.error(str(e))
+    except FileNotFoundError as e:
+        print(f"ps capped: {e}", file=sys.stderr)
+        return _NOT_FOUND
+    except KeyboardInterrupt:
+        return _INTERRUPTED
+    return _exit_code(result)
 
 
 if __name__ == "__main__":
