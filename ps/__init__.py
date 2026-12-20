@@ -14,6 +14,9 @@ The building blocks live in :mod:`ps.base`:
 - :class:`ps.base.Commands` is a ``Mapping`` of many such commands, defaulting
   to everything discoverable on ``PATH``.
 
+:func:`ps.run_capped` (:mod:`ps.capped`) runs a command niced and kills its process
+tree when it passes a memory cap (``python -m ps capped --max-gb 8 -- <cmd>``).
+
 :mod:`ps.raw` exposes the same commands as plain module-level globals, and
 :mod:`ps.misc` holds extra helpers such as :func:`ps.misc.run_commands_in_dir`.
 
@@ -38,7 +41,7 @@ from ps.base import Command, Commands
 
 #: Submodule names: never commands, so asking for one does not scan ``PATH``.
 _SUBMODULES = frozenset(name for _, name, _ in _pkgutil.iter_modules(__path__))
-_PUBLIC = ("Command", "Commands")
+_PUBLIC = ("Command", "Commands", "run_capped")
 _COMMANDS = None  # the PATH's commands, found on first use
 _COMMANDS_LOCK = _threading.Lock()
 
@@ -56,6 +59,10 @@ def __getattr__(name):
     """``ps.<command>``: the command of that identifier found on ``PATH`` (PEP 562)."""
     if name == "__all__":  # ``from ps import *``: the public names and every command
         return [*_PUBLIC, *_commands()]
+    if name == "run_capped":  # a function, not a command: ps.capped.run_capped
+        from ps.capped import run_capped
+
+        return run_capped
     if name.startswith("_") or name in _SUBMODULES:
         raise AttributeError(f"module 'ps' has no attribute {name!r}")
     try:
@@ -65,4 +72,4 @@ def __getattr__(name):
 
 
 def __dir__():
-    return sorted(set(globals()) | set(_commands()))
+    return sorted(set(globals()) | set(_PUBLIC) | set(_commands()))
