@@ -9,6 +9,7 @@ import pytest
 import ps
 from ps.capped import run_capped, tree_footprint
 from ps.memory import footprint
+from ps.util import kill_process_tree
 
 readable = pytest.mark.skipif(
     footprint(os.getpid()) is None, reason="no footprint reader on this platform"
@@ -66,13 +67,26 @@ def test_a_real_memory_hog_is_killed_with_its_children():
 
 @readable
 def test_tree_footprint_counts_the_children():
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    import time
+
+    from ps.util import descendants
+
+    parent = subprocess.Popen(
+        [sys.executable, "-c",
+         "import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); time.sleep(30)"]
+    )
     try:
-        assert tree_footprint(child.pid) >= (footprint(child.pid) or 0) > 0
+        deadline = time.monotonic() + 20
+        while not descendants(parent.pid) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        kids = descendants(parent.pid)
+        assert kids
+        # each process counts once, and more than the parent alone (readings drift a little)
+        assert tree_footprint(parent.pid) > 1.5 * min(footprint(p) or 0 for p in [parent.pid, *kids])
         assert tree_footprint(2**22 + 7) == 0  # no such process
     finally:
-        child.kill()
-        child.wait()
+        kill_process_tree(parent)
+        parent.wait()
 
 
 @posix_only
