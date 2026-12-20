@@ -185,9 +185,11 @@ def _validate(cmd, max_bytes, every, nice, stdout, stderr) -> None:
         raise ValueError(f"max_bytes is a positive number of bytes, not {max_bytes!r}")
     if not (isinstance(every, numbers.Real) and every > 0 and math.isfinite(every)):
         raise ValueError(f"every is a positive number of seconds, not {every!r}")
-    if nice is not None and not isinstance(nice, int):
+    if nice is not None and (
+        isinstance(nice, bool) or not isinstance(nice, numbers.Integral)
+    ):
         raise ValueError(f"nice is an integer, not {nice!r}")
-    if nice is not None and nice < 0 and os.name != "nt" and os.geteuid() != 0:
+    if nice is not None and int(nice) < 0 and os.name != "nt" and os.geteuid() != 0:
         raise ValueError(f"nice={nice}: only a privileged process can raise priority")
     if subprocess.PIPE in (stdout, stderr):
         raise ValueError(
@@ -245,15 +247,19 @@ def run_capped(
     if os.name == "nt" and nice:
         options["creationflags"] = subprocess.BELOW_NORMAL_PRIORITY_CLASS
     peak, over = 0, False
+    process = None
     with _terminating_signals_raise() as guard:
-        process = subprocess.Popen(cmd, stdout=stdout, stderr=stderr, **options)
         try:
+            process = subprocess.Popen(cmd, stdout=stdout, stderr=stderr, **options)
             if nice is not None and os.name != "nt":
                 try:
+                    # the job's process group (it leads its own session): children it
+                    # forked before this runs are niced too, which PRIO_PROCESS on the
+                    # pid would not do (on Linux it is one thread)
                     os.setpriority(
-                        os.PRIO_PROCESS,
+                        os.PRIO_PGRP,
                         process.pid,
-                        min(19, os.getpriority(os.PRIO_PROCESS, 0) + nice),
+                        min(19, os.getpriority(os.PRIO_PROCESS, 0) + int(nice)),
                     )
                 except OSError:  # it is already gone, or not ours to renice
                     pass
@@ -281,8 +287,9 @@ def run_capped(
         except BaseException:
             if guard is not None:
                 guard.shield()  # nothing interrupts the cleanup
-            kill(process)
-            process.wait()
+            if process is not None:  # a signal inside Popen itself leaves nothing to kill
+                kill(process)
+                process.wait()
             raise
     if report is not None:
         verdict = f"killed: over the {max_bytes / _GIB:.1f} GiB cap" if over else "done"

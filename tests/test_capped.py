@@ -280,3 +280,39 @@ def test_tree_footprint_asks_for_the_proportional_figure(monkeypatch):
     monkeypatch.setattr(capped, "footprint", lambda p, **kw: seen.append((p, kw)) or 5)
     assert capped.tree_footprint(10) == 10
     assert seen == [(10, {"proportional": True}), (11, {"proportional": True})]
+
+
+def test_nice_accepts_any_integral_type_and_still_rejects_floats_and_bools():
+    import numbers
+
+    class Seven:  # what a numpy integer is, without numpy: registered, not a subclass of int
+        def __int__(self):
+            return 7
+
+    numbers.Integral.register(Seven)
+
+    for bad in (7.0, True):
+        with pytest.raises(ValueError, match="nice is an integer"):
+            run_capped([sys.executable, "-c", "pass"], max_bytes=2**40, nice=bad, report=None)
+    from ps.capped import _validate
+
+    _validate([sys.executable], 2**40, 1.0, Seven(), None, None)  # no raise
+
+
+CHILD_FORKED_FIRST = (
+    "import os, subprocess, sys, time\n"
+    "c = subprocess.Popen([sys.executable, '-c', 'import os, time; time.sleep(1.5); print(os.nice(0))'])\n"
+    "c.wait()\n"
+)
+
+
+@posix_only
+def test_a_child_forked_before_the_renice_is_niced_too(tmp_path):
+    out = tmp_path / "out.txt"
+    with open(out, "w") as f:
+        code = run_capped(
+            [sys.executable, "-c", CHILD_FORKED_FIRST], max_bytes=2**40, nice=7,
+            stdout=f, report=None, every=0.1, measure=lambda pid: 1,
+        )
+    assert code == 0
+    assert int(out.read_text().strip()) == min(19, os.nice(0) + 7)
