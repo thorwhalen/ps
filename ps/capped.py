@@ -294,7 +294,9 @@ def run_capped(
         except BaseException:
             if guard is not None:
                 guard.shield()  # nothing interrupts the cleanup
-            if process is not None:  # (a signal inside Popen itself can still leave a child)
+            if (
+                process is not None
+            ):  # (a signal inside Popen itself can still leave a child)
                 kill(process)
                 process.wait()
             raise
