@@ -118,6 +118,20 @@ def tree_footprint(pid: int) -> int:
     )
 
 
+def _renice_group(pgid: int, nice: int) -> None:
+    """Add ``nice`` to this process's niceness for every process of group ``pgid``.
+
+    The job leads a session of its own, so its pid is its group id. A group (not
+    ``PRIO_PROCESS`` on the pid) also reaches children forked before this runs, and on
+    Linux every thread, where ``PRIO_PROCESS`` changes only the main one.
+    """
+    base = os.getpriority(os.PRIO_PROCESS, 0)
+    try:
+        os.setpriority(os.PRIO_PGRP, pgid, max(-20, min(19, base + int(nice))))
+    except OSError:  # it is already gone, or not ours to renice
+        pass
+
+
 def _log_to_stderr(message: str) -> None:
     print(message, file=sys.stderr)
 
@@ -185,9 +199,7 @@ def _validate(cmd, max_bytes, every, nice, stdout, stderr) -> None:
         raise ValueError(f"max_bytes is a positive number of bytes, not {max_bytes!r}")
     if not (isinstance(every, numbers.Real) and every > 0 and math.isfinite(every)):
         raise ValueError(f"every is a positive number of seconds, not {every!r}")
-    if nice is not None and (
-        isinstance(nice, bool) or not isinstance(nice, numbers.Integral)
-    ):
+    if nice is not None and not isinstance(nice, numbers.Integral):
         raise ValueError(f"nice is an integer, not {nice!r}")
     if nice is not None and int(nice) < 0 and os.name != "nt" and os.geteuid() != 0:
         raise ValueError(f"nice={nice}: only a privileged process can raise priority")
@@ -252,17 +264,7 @@ def run_capped(
         try:
             process = subprocess.Popen(cmd, stdout=stdout, stderr=stderr, **options)
             if nice is not None and os.name != "nt":
-                try:
-                    # the job's process group (it leads its own session): children it
-                    # forked before this runs are niced too, which PRIO_PROCESS on the
-                    # pid would not do (on Linux it is one thread)
-                    os.setpriority(
-                        os.PRIO_PGRP,
-                        process.pid,
-                        min(19, os.getpriority(os.PRIO_PROCESS, 0) + int(nice)),
-                    )
-                except OSError:  # it is already gone, or not ours to renice
-                    pass
+                _renice_group(process.pid, nice)
             while True:
                 used = measure(process.pid)
                 if used == 0 and measure is tree_footprint and process.poll() is None:
@@ -287,7 +289,7 @@ def run_capped(
         except BaseException:
             if guard is not None:
                 guard.shield()  # nothing interrupts the cleanup
-            if process is not None:  # a signal inside Popen itself leaves nothing to kill
+            if process is not None:  # (a signal inside Popen itself can still leave a child)
                 kill(process)
                 process.wait()
             raise

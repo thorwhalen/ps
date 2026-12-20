@@ -282,37 +282,47 @@ def test_tree_footprint_asks_for_the_proportional_figure(monkeypatch):
     assert seen == [(10, {"proportional": True}), (11, {"proportional": True})]
 
 
-def test_nice_accepts_any_integral_type_and_still_rejects_floats_and_bools():
+def test_nice_accepts_any_integral_type_and_still_rejects_floats():
     import numbers
 
-    class Seven:  # what a numpy integer is, without numpy: registered, not a subclass of int
+    class Two:  # what a numpy integer is, without numpy: registered, not a subclass of int
         def __int__(self):
-            return 7
+            return 2
 
-    numbers.Integral.register(Seven)
-
-    for bad in (7.0, True):
-        with pytest.raises(ValueError, match="nice is an integer"):
-            run_capped([sys.executable, "-c", "pass"], max_bytes=2**40, nice=bad, report=None)
-    from ps.capped import _validate
-
-    _validate([sys.executable], 2**40, 1.0, Seven(), None, None)  # no raise
-
-
-CHILD_FORKED_FIRST = (
-    "import os, subprocess, sys, time\n"
-    "c = subprocess.Popen([sys.executable, '-c', 'import os, time; time.sleep(1.5); print(os.nice(0))'])\n"
-    "c.wait()\n"
-)
+    numbers.Integral.register(Two)
+    with pytest.raises(ValueError, match="nice is an integer"):
+        run_capped([sys.executable, "-c", "pass"], max_bytes=2**40, nice=7.0, report=None)
+    if os.name != "nt":
+        code = run_capped([sys.executable, "-c", "pass"], max_bytes=2**40, nice=Two(), report=None, measure=lambda pid: 1)
+        assert code == 0
 
 
 @posix_only
-def test_a_child_forked_before_the_renice_is_niced_too(tmp_path):
-    out = tmp_path / "out.txt"
-    with open(out, "w") as f:
-        code = run_capped(
-            [sys.executable, "-c", CHILD_FORKED_FIRST], max_bytes=2**40, nice=7,
-            stdout=f, report=None, every=0.1, measure=lambda pid: 1,
-        )
-    assert code == 0
-    assert int(out.read_text().strip()) == min(19, os.nice(0) + 7)
+def test_renicing_a_group_reaches_a_child_forked_before(tmp_path):
+    from ps.capped import _renice_group
+
+    ready, out = tmp_path / "ready", tmp_path / "out"
+    child = (
+        "import os, time, pathlib; pathlib.Path({r!r}).write_text('up')\n"
+        "while not os.path.exists({o!r} + '.go'): time.sleep(0.02)\n"
+        "pathlib.Path({o!r}).write_text(str(os.nice(0)))"
+    ).format(r=str(ready), o=str(out))
+    parent = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}])"
+    job = subprocess.Popen([sys.executable, "-c", parent], start_new_session=True)
+    try:
+        deadline = time.monotonic() + 20
+        while not ready.exists() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert ready.exists()
+        _renice_group(job.pid, 5)  # the child already exists
+        (tmp_path / "out.go").write_text("")
+        job.wait(20)
+        assert int(out.read_text()) == min(19, os.nice(0) + 5)
+    finally:
+        kill_process_tree(job)
+        job.wait()
+
+
+def test_a_missing_command_raises_cleanly():
+    with pytest.raises(FileNotFoundError):
+        run_capped(["no-such-binary-ps-37"], max_bytes=2**40, report=None, measure=lambda pid: 1)
