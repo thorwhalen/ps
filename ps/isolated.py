@@ -1393,7 +1393,9 @@ class WorkerPool:
             try:
                 worker.close()
             except Exception as error:  # noqa: BLE001 - the rest must still close
-                warnings.warn(f"closing a pooled worker failed: {error!r}", stacklevel=2)
+                warnings.warn(
+                    f"closing a pooled worker failed: {error!r}", stacklevel=2
+                )
 
 
 def _terminate(proc, *, close_stdout: bool = True) -> None:
