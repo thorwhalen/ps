@@ -1,22 +1,22 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-20T08:37:34.457519Z
-commit_sha,1caec3ec6b04f52fcbb6533a1ddd480a41e8e8e7
-commit_message,"ps.isolated.WorkerPool: workers shared across threads, one per key, made once under a lock (ps#32)"
+timestamp,2026-12-20T08:40:20.798879Z
+commit_sha,d9f22e01f1a079fd41b47dc03c640c794a12b283
+commit_message,Merge 7aa48afdb974d91cce6e573de47357a3d23ea530 into 53ef8777c2a0b5c0926931dfa6a59110b2731e0c
 python_version,3.10
 metrics.umpyre_stats.num_functions,4967
 metrics.umpyre_stats.num_classes,1335
-metrics.umpyre_stats.total_lines,213161
-metrics.umpyre_stats.empty_lines,24653
+metrics.umpyre_stats.total_lines,213187
+metrics.umpyre_stats.empty_lines,24654
 metrics.umpyre_stats.comment_lines,11331
-metrics.umpyre_stats.docs_lines,16770
-metrics.umpyre_stats.function_lines,79492
-metrics.umpyre_stats.empty_lines_ratio,0.11565436454135607
-metrics.umpyre_stats.comment_lines_ratio,0.05315700339180244
-metrics.umpyre_stats.function_lines_ratio,0.37291999943704524
-metrics.umpyre_stats.mean_lines_per_function,16.004026575397624
+metrics.umpyre_stats.docs_lines,16780
+metrics.umpyre_stats.function_lines,79508
+metrics.umpyre_stats.empty_lines_ratio,0.11564495020803332
+metrics.umpyre_stats.comment_lines_ratio,0.05315052043511096
+metrics.umpyre_stats.function_lines_ratio,0.37294957009573754
+metrics.umpyre_stats.mean_lines_per_function,16.007247835715724
 metrics.umpyre_stats.files_analyzed,536
-metrics.umpyre_stats.pypi_version,0.1.27
+metrics.umpyre_stats.pypi_version,0.1.28
 metrics.workflow_status.last_run_status,success
 metrics.workflow_status.last_success_timestamp,2026-12-20T08:37:16Z
 metrics.workflow_status.recent_failure_count,3
@@ -33,4 +33,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,2.2323684692382812
+collection_duration_seconds,2.0726325511932373
