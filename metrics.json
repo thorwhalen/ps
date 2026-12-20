@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 2.3647172451019287,
-  "commit_message": "Merge 33728a41f1f766cdb3a1eebbda85c0b35a7ef48e into ebf47e038c6504a9666f640a06f300e81a7e2f80",
-  "commit_sha": "6ef3b2f369eac972a39ddc188256e219c68c2a22",
+  "collection_duration_seconds": 2.6915907859802246,
+  "commit_message": "run_capped: a second signal cannot interrupt the cleanup, ignored signals stay ignored, a signal ends the watchdog as it would have, unreadable job raises, picklable result (ps#31 review)",
+  "commit_sha": "33728a41f1f766cdb3a1eebbda85c0b35a7ef48e",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-20T08:31:06.822502Z",
+  "timestamp": "2026-12-20T08:31:09.673271Z",
   "workflow_status": {}
 }
