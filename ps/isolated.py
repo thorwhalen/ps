@@ -101,6 +101,7 @@ foley (``foley/sources/stable_audio_3/adapter.py``): ``_run_process`` ->
 from __future__ import annotations
 
 import atexit
+import errno
 import hashlib
 import importlib.util
 import json
@@ -390,8 +391,16 @@ def _dir_lock(path: Path, *, timeout_s: float):
         shutil.rmtree(path, ignore_errors=True)
 
 
+#: errno values that mean "another process holds the lock" (anything else is an error).
+_CONTENTION = {errno.EWOULDBLOCK, errno.EAGAIN, errno.EACCES, errno.EDEADLK}
+
+
 def _try_lock(fd: int) -> bool:
-    """Take the OS lock on the open file ``fd`` without waiting; False if another process holds it."""
+    """Take the OS lock on the open file ``fd`` without waiting; False if another process holds it.
+
+    Any other failure (a filesystem with no lock support: ``ENOLCK``, ``EOPNOTSUPP``)
+    raises, rather than reading as a holder that does not exist.
+    """
     try:
         if os.name == "nt":
             import msvcrt
@@ -401,8 +410,10 @@ def _try_lock(fd: int) -> bool:
             import fcntl
 
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:  # held elsewhere (EWOULDBLOCK, EACCES, EDEADLK)
-        return False
+    except OSError as e:
+        if e.errno in _CONTENTION:
+            return False
+        raise
     return True
 
 
@@ -413,6 +424,15 @@ def _unlock(fd: int) -> None:
         os.lseek(fd, 0, os.SEEK_SET)
         msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
     # POSIX: closing the file drops the lock
+
+
+def _is_file_at(fd: int, path: Path) -> bool:
+    """Whether the open file ``fd`` is still the file at ``path`` (not deleted or replaced)."""
+    try:
+        here, there = os.fstat(fd), os.stat(path)
+    except OSError:
+        return False
+    return (here.st_dev, here.st_ino) == (there.st_dev, there.st_ino)
 
 
 @contextmanager
@@ -429,10 +449,15 @@ def _file_lock(
     crashed cannot block anyone. The (empty) file stays; only its lock matters.
     ``on_wait`` is called once, when the lock is found held.
     """
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
-    try:
-        deadline, waited = time.monotonic() + timeout_s, False
-        while not _try_lock(fd):
+    deadline, waited = time.monotonic() + timeout_s, False
+    while True:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            if _try_lock(fd):
+                if _is_file_at(fd, path):
+                    break
+                _unlock(fd)  # the file was replaced or removed under us: lock the new one
+                continue
             if not waited and on_wait is not None:
                 waited = True
                 on_wait()
@@ -441,13 +466,18 @@ def _file_lock(
                     f"{path} has been locked by another process for over "
                     f"{timeout_s:.0f} s"
                 )
-            time.sleep(_LOCK_POLL_S)
-        try:
-            yield
-        finally:
-            _unlock(fd)
-    finally:
+        except BaseException:
+            os.close(fd)
+            raise
         os.close(fd)
+        time.sleep(_LOCK_POLL_S)
+    try:
+        yield
+    finally:
+        try:
+            _unlock(fd)
+        finally:
+            os.close(fd)
 
 
 def ensure_git_source(
@@ -753,7 +783,8 @@ def ensure_env(
     host, and an isolated environment exists precisely to differ. The build holds an OS
     lock on ``<path>.lock`` (a file that stays): another process building the same
     folder waits (logging that it does), then finds the environment ready, and the
-    kernel drops the lock if the builder dies.
+    kernel drops the lock if the builder dies (a process the builder forked without
+    exec would keep it). The lock is not re-entrant.
 
     Args:
         spec: What to install.
