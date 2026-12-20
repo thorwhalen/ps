@@ -1,5 +1,5 @@
 {
-  "collection_duration_seconds": 1.680884599685669,
+  "collection_duration_seconds": 1.9646422863006592,
   "commit_message": "ps.isolated.WorkerPool: one locked pool of workers per key (#38)\n\n* ps.isolated.WorkerPool: workers shared across threads, one per key, made once under a lock (ps#32)\n\n* WorkerPool: refuse a make() that re-enters the pool, key= seam, warn on a failed close (ps#32 review)\n\n* test: a Path key on Windows",
   "commit_sha": "93d4e5b6ab954a09d28dfd03a767509de096604f",
   "metrics": {
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 10950,
-      "comment_lines_ratio": 0.052905195821697414,
-      "docs_lines": 15885,
-      "empty_lines": 23617,
-      "empty_lines_ratio": 0.11410611960922629,
-      "files_analyzed": 525,
-      "function_lines": 75186,
-      "function_lines_ratio": 0.36326301854339194,
-      "mean_lines_per_function": 16.117041800643086,
-      "num_classes": 1274,
-      "num_functions": 4665,
+      "comment_lines": 11331,
+      "comment_lines_ratio": 0.05315052043511096,
+      "docs_lines": 16780,
+      "empty_lines": 24654,
+      "empty_lines_ratio": 0.11564495020803332,
+      "files_analyzed": 536,
+      "function_lines": 79508,
+      "function_lines_ratio": 0.37294957009573754,
+      "mean_lines_per_function": 16.007247835715724,
+      "num_classes": 1335,
+      "num_functions": 4967,
       "pypi_version": "0.1.28",
-      "total_lines": 206974
+      "total_lines": 213187
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-20T08:45:22.368793Z",
+  "timestamp": "2026-12-20T08:45:44.621577Z",
   "workflow_status": {}
 }
