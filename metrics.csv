@@ -1,8 +1,8 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-20T08:42:40.771795Z
-commit_sha,cd800dee4e0ec66963547b102312fa16f8aa25c6
-commit_message,test: a Path key on Windows
+timestamp,2026-12-20T08:42:47.894454Z
+commit_sha,d6d954b8203318faea437d29c45e475c7ce47dd8
+commit_message,Merge cd800dee4e0ec66963547b102312fa16f8aa25c6 into 53ef8777c2a0b5c0926931dfa6a59110b2731e0c
 python_version,3.10
 metrics.umpyre_stats.num_functions,4665
 metrics.umpyre_stats.num_classes,1274
@@ -33,4 +33,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,1.7492704391479492
+collection_duration_seconds,2.0403871536254883

@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 1.7492704391479492,
-  "commit_message": "test: a Path key on Windows",
-  "commit_sha": "cd800dee4e0ec66963547b102312fa16f8aa25c6",
+  "collection_duration_seconds": 2.0403871536254883,
+  "commit_message": "Merge cd800dee4e0ec66963547b102312fa16f8aa25c6 into 53ef8777c2a0b5c0926931dfa6a59110b2731e0c",
+  "commit_sha": "d6d954b8203318faea437d29c45e475c7ce47dd8",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-20T08:42:40.771795Z",
+  "timestamp": "2026-12-20T08:42:47.894454Z",
   "workflow_status": {}
 }
