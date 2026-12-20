@@ -9,12 +9,19 @@ from typing import Optional, Sequence
 from ps.capped import DFLT_EVERY_S, DFLT_NICE, run_capped
 
 _GIB = 2**30
-_NOT_FOUND, _INTERRUPTED = 127, 130  # the shell's own codes
+_NOT_EXECUTABLE, _NOT_FOUND, _INTERRUPTED = 126, 127, 130  # the shell's own codes
 
 
 def _exit_code(returncode: int) -> int:
     """A shell's exit status: a signal's death (negative) is ``128 + signal``."""
     return 128 - returncode if returncode < 0 else returncode
+
+
+def _positive_finite(text: str) -> float:
+    value = float(text)
+    if not (0 < value < float("inf")):
+        raise argparse.ArgumentTypeError(f"a positive, finite number, not {text!r}")
+    return value
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -24,7 +31,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "capped",
         help="run a command niced, and kill it if its process tree passes a memory cap",
     )
-    capped.add_argument("--max-gb", type=float, required=True, help="cap, in GiB")
+    capped.add_argument("--max-gb", type=_positive_finite, required=True, help="cap, in GiB")
     capped.add_argument("--nice", type=int, default=DFLT_NICE)
     capped.add_argument("--every", type=float, default=DFLT_EVERY_S, help="seconds between readings")
     capped.add_argument("cmd", nargs=argparse.REMAINDER, help="-- then the command")
@@ -32,15 +39,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
     if not cmd:
         parser.error("capped needs a command after --")
+    kwargs = dict(max_bytes=int(args.max_gb * _GIB), nice=args.nice, every=args.every)
     try:
-        result = run_capped(
-            cmd, max_bytes=int(args.max_gb * _GIB), nice=args.nice, every=args.every
-        )
-    except ValueError as e:
-        parser.error(str(e))
+        result = run_capped(cmd, **kwargs)
     except FileNotFoundError as e:
         print(f"ps capped: {e}", file=sys.stderr)
         return _NOT_FOUND
+    except PermissionError as e:
+        print(f"ps capped: {e}", file=sys.stderr)
+        return _NOT_EXECUTABLE
     except KeyboardInterrupt:
         return _INTERRUPTED
     return _exit_code(result)

@@ -115,8 +115,7 @@ def test_a_real_memory_hog_and_its_child_are_killed():
         measure=measure, report=None,
     )
     assert code.killed and code < 0
-    time.sleep(0.5)
-    assert pids and not any(_alive(p) for p in pids)
+    assert pids and all(_wait_dead(p) for p in pids)
 
 
 @readable
@@ -132,8 +131,7 @@ def test_what_the_command_left_behind_is_killed_when_it_exits():
         capture_output=True, text=True, env={**os.environ, "PYTHONPATH": ROOT},
     )
     orphan = int(out.stdout.split()[0])
-    time.sleep(0.5)
-    assert not _alive(orphan)
+    assert _wait_dead(orphan)
 
 
 @readable
@@ -166,22 +164,7 @@ def test_an_interrupted_watchdog_kills_the_job():
 
     with pytest.raises(KeyboardInterrupt):
         run_capped(SLEEP, max_bytes=2**30, measure=measure, report=None)
-    time.sleep(0.5)
-    assert seen and not _alive(seen[0])
-
-
-@posix_only
-def test_sigterm_to_the_watchdog_kills_the_job():
-    watchdog = subprocess.Popen(
-        [sys.executable, "-m", "ps", "capped", "--max-gb", "4", "--", sys.executable, "-c",
-         "import os, time; print(os.getpid(), flush=True); time.sleep(60)"],
-        stdout=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": ROOT},
-    )
-    job = int(watchdog.stdout.readline())
-    watchdog.send_signal(signal.SIGTERM)
-    watchdog.wait(30)
-    time.sleep(0.5)
-    assert not _alive(job)
+    assert seen and _wait_dead(seen[0])
 
 
 @posix_only
@@ -199,11 +182,87 @@ def test_the_command_runs_niced_and_exit_codes_pass_through():
 def test_main_needs_a_command_and_sensible_numbers(capsys):
     with pytest.raises(SystemExit) as e:
         main(["capped", "--max-gb", "1"])
-    assert e.value.code == 2
-    with pytest.raises(SystemExit) as e:
-        main(["capped", "--max-gb", "nan", "--", "true"])
-    assert e.value.code == 2
-    assert "capped needs a command" in capsys.readouterr().err or True
+    assert e.value.code == 2 and "needs a command" in capsys.readouterr().err
+    for bad in ("nan", "inf", "0", "-3"):
+        with pytest.raises(SystemExit) as e:
+            main(["capped", "--max-gb", bad, "--", "true"])
+        assert e.value.code == 2
+
+
+def _wait_dead(pid, timeout=10):
+    deadline = time.monotonic() + timeout
+    while _alive(pid) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return not _alive(pid)
+
+
+def test_the_result_survives_pickle_and_copy():
+    import copy
+    import pickle
+
+    done = CappedExit(-9, peak_bytes=7, killed=True)
+    for back in (pickle.loads(pickle.dumps(done)), copy.deepcopy(done)):
+        assert back == -9 and back.peak_bytes == 7 and back.killed
+
+
+@posix_only
+def test_sigterm_to_the_watchdog_kills_the_job_and_ends_it_as_sigterm_would():
+    watchdog = subprocess.Popen(
+        [sys.executable, "-m", "ps", "capped", "--max-gb", "4", "--", sys.executable, "-c",
+         "import os, time; print(os.getpid(), flush=True); time.sleep(60)"],
+        stdout=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": ROOT},
+    )
+    try:
+        job = int(watchdog.stdout.readline())
+        watchdog.send_signal(signal.SIGTERM)
+        assert watchdog.wait(30) == -signal.SIGTERM  # no traceback, not exit 1
+        assert _wait_dead(job)
+    finally:
+        watchdog.stdout.close()
+
+
+@posix_only
+def test_a_second_signal_does_not_interrupt_the_cleanup_kill():
+    code = """
+import os, signal, sys, threading
+from ps.capped import run_capped
+def slow_kill(process):
+    os.kill(os.getpid(), signal.SIGTERM)  # a second signal, mid-cleanup
+    from ps.util import kill_process_tree
+    kill_process_tree(process)
+print("go", flush=True)
+threading.Timer(0.5, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()
+run_capped([sys.executable, "-c", "import os, time; print(os.getpid(), flush=True); time.sleep(60)"],
+           max_bytes=2**40, kill=slow_kill, report=None, every=0.1, stdout=sys.stdout)
+"""
+    watchdog = subprocess.Popen(
+        [sys.executable, "-c", code], stdout=subprocess.PIPE, text=True,
+        env={**os.environ, "PYTHONPATH": ROOT},
+    )
+    try:
+        assert watchdog.stdout.readline().strip() == "go"
+        job = int(watchdog.stdout.readline())
+        watchdog.wait(30)
+        assert _wait_dead(job)
+    finally:
+        watchdog.stdout.close()
+
+
+@posix_only
+def test_a_signal_the_caller_ignored_stays_ignored():
+    code = """
+import signal, sys, os, threading
+from ps.capped import run_capped
+signal.signal(signal.SIGHUP, signal.SIG_IGN)  # as under nohup
+threading.Timer(0.5, lambda: os.kill(os.getpid(), signal.SIGHUP)).start()
+code = run_capped([sys.executable, "-c", "import time; time.sleep(1.5)"], max_bytes=2**40, every=0.1, report=None)
+print("rc", int(code), flush=True)
+"""
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
+        env={**os.environ, "PYTHONPATH": ROOT},
+    )
+    assert out.stdout.strip() == "rc 0"
 
 
 def test_run_capped_is_reachable_from_the_package():

@@ -20,7 +20,10 @@ What the cap is, and is not:
 - It needs a footprint reader (macOS, Linux); elsewhere it refuses to start rather
   than run without a cap.
 - It cannot survive its own SIGKILL (the job, in a session of its own, would run on
-  uncapped); SIGTERM and SIGHUP are handled: they kill the job too.
+  uncapped). SIGTERM and SIGHUP kill the job too, then take the watchdog down as they
+  would have (unless they were ignored, as under ``nohup``); only on the main thread,
+  where signals can be handled.
+- A process it cannot read (another user's) would count as 0 forever: it raises.
 
 >>> import sys
 >>> int(run_capped([sys.executable, "-c", "pass"], max_bytes=2**40, report=None))
@@ -32,6 +35,7 @@ From a shell: ``python -m ps capped --max-gb 8 -- python job.py``.
 from __future__ import annotations
 
 import math
+import numbers
 import os
 import signal
 import subprocess
@@ -62,6 +66,8 @@ class CappedExit(int):
     >>> done = CappedExit(0, peak_bytes=5, killed=False)
     >>> done == 0 and done.peak_bytes == 5 and not done.killed
     True
+    >>> import pickle; pickle.loads(pickle.dumps(done)).peak_bytes
+    5
     """
 
     peak_bytes: int
@@ -72,9 +78,19 @@ class CappedExit(int):
         self.peak_bytes, self.killed = peak_bytes, killed
         return self
 
+    def __getnewargs_ex__(self):  # pickle, copy
+        return (int(self),), {"peak_bytes": self.peak_bytes, "killed": self.killed}
+
+    def __repr__(self):
+        return f"CappedExit({int(self)}, peak_bytes={self.peak_bytes}, killed={self.killed})"
+
 
 class _Terminated(BaseException):
     """Raised by the SIGTERM/SIGHUP handler, so the job is killed on the way out."""
+
+    def __init__(self, signum: int):
+        super().__init__(signum)
+        self.signum = signum
 
 
 def tree_footprint(pid: int) -> int:
@@ -86,31 +102,65 @@ def _log_to_stderr(message: str) -> None:
     print(message, file=sys.stderr)
 
 
+class _SignalGuard:
+    """While active, SIGTERM and SIGHUP raise :class:`_Terminated`; :meth:`shield` ignores them (and SIGINT)."""
+
+    def __init__(self):
+        self.saved: dict = {}
+
+    def install(self) -> None:
+        def handler(signum, frame):
+            self.shield()  # a second signal must not interrupt the cleanup
+            raise _Terminated(signum)
+
+        for sig in _TERMINATING:
+            old = signal.getsignal(sig)
+            if old is not signal.SIG_IGN:  # nohup and friends: stay ignored
+                self.saved[sig] = signal.signal(sig, handler)
+
+    def shield(self) -> None:
+        for sig in (*_TERMINATING, signal.SIGINT):
+            old = signal.signal(sig, signal.SIG_IGN)
+            self.saved.setdefault(sig, old)
+
+    def restore(self) -> None:
+        for sig, old in self.saved.items():
+            signal.signal(sig, old)
+        self.saved = {}
+
+
 @contextmanager
 def _terminating_signals_raise():
-    """For the block, SIGTERM and SIGHUP raise :class:`_Terminated` (main thread only)."""
+    """For the block (main thread only), SIGTERM and SIGHUP end it with the job killed.
+
+    After the block's cleanup, the previous handlers are back and the signal is sent
+    again, so the caller dies of it as it would have (exit status 128 + signal), or
+    runs the handler it had installed.
+    """
     if threading.current_thread() is not threading.main_thread():
         yield
         return
-
-    def handler(signum, frame):
-        raise _Terminated(signum)
-
-    saved = {sig: signal.signal(sig, handler) for sig in _TERMINATING}
+    guard = _SignalGuard()
+    guard.install()
     try:
-        yield
+        yield guard
+    except _Terminated as terminated:
+        guard.restore()
+        os.kill(os.getpid(), terminated.signum)
+        raise  # reached only when the caller's own handler returned
     finally:
-        for sig, old in saved.items():
-            signal.signal(sig, old)
+        guard.restore()
 
 
 def _validate(cmd, max_bytes, every, nice, stdout, stderr) -> None:
     if isinstance(cmd, (str, bytes)) or not len(cmd):
         raise ValueError(f"cmd is a non-empty list of arguments (no shell), not {cmd!r}")
-    if not (isinstance(max_bytes, (int, float)) and max_bytes > 0 and math.isfinite(max_bytes)):
+    if not (isinstance(max_bytes, numbers.Real) and max_bytes > 0 and math.isfinite(max_bytes)):
         raise ValueError(f"max_bytes is a positive number of bytes, not {max_bytes!r}")
-    if not (isinstance(every, (int, float)) and every > 0 and math.isfinite(every)):
+    if not (isinstance(every, numbers.Real) and every > 0 and math.isfinite(every)):
         raise ValueError(f"every is a positive number of seconds, not {every!r}")
+    if nice is not None and not isinstance(nice, int):
+        raise ValueError(f"nice is an integer, not {nice!r}")
     if nice is not None and nice < 0 and os.name != "nt" and os.geteuid() != 0:
         raise ValueError(f"nice={nice}: only a privileged process can raise priority")
     if subprocess.PIPE in (stdout, stderr):
@@ -157,6 +207,8 @@ def run_capped(
         NotImplementedError: on a platform with no footprint reader (the default
             ``measure`` would read 0 forever: a cap that never fires).
     """
+    if not isinstance(cmd, (str, bytes)):
+        cmd = list(cmd)
     _validate(cmd, max_bytes, every, nice, stdout, stderr)
     if measure is tree_footprint and footprint(os.getpid()) is None:
         raise NotImplementedError(
@@ -167,8 +219,8 @@ def run_capped(
     if os.name == "nt" and nice:
         options["creationflags"] = subprocess.BELOW_NORMAL_PRIORITY_CLASS
     peak, over = 0, False
-    with _terminating_signals_raise():
-        process = subprocess.Popen(list(cmd), stdout=stdout, stderr=stderr, **options)
+    with _terminating_signals_raise() as guard:
+        process = subprocess.Popen(cmd, stdout=stdout, stderr=stderr, **options)
         try:
             if nice is not None and os.name != "nt":
                 try:
@@ -177,6 +229,12 @@ def run_capped(
                     pass
             while True:
                 used = measure(process.pid)
+                if used == 0 and measure is tree_footprint and process.poll() is None:
+                    if footprint(process.pid) is None:  # another user's process, say
+                        raise PermissionError(
+                            f"cannot read the memory of process {process.pid}: "
+                            "the cap would never fire"
+                        )
                 peak = max(peak, used)
                 if used > max_bytes:
                     over = True
@@ -191,6 +249,8 @@ def run_capped(
             if not over:
                 kill(process)  # what the command left behind in its session
         except BaseException:
+            if guard is not None:
+                guard.shield()  # nothing interrupts the cleanup
             kill(process)
             process.wait()
             raise
