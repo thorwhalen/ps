@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 3.687276840209961,
-  "commit_message": "isolated: a process-wide thread lock per lock file, taken before the OS lock (#35)",
-  "commit_sha": "80b431cb3f29643a44ff0eaedeed39c5dceb1152",
+  "collection_duration_seconds": 2.1541664600372314,
+  "commit_message": "Merge d853b05c860f5f52d007082771504b6ede34fa29 into 055769356ff452046495c497a392567855612126",
+  "commit_sha": "ae0370885a30d101a0e2b4f412959bbee2efe954",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 10950,
-      "comment_lines_ratio": 0.05289395125061589,
-      "docs_lines": 15890,
-      "empty_lines": 23626,
-      "empty_lines_ratio": 0.11412534175772156,
-      "files_analyzed": 525,
-      "function_lines": 75224,
-      "function_lines_ratio": 0.3633693688471534,
-      "mean_lines_per_function": 16.11482433590403,
-      "num_classes": 1274,
-      "num_functions": 4668,
+      "comment_lines": 11331,
+      "comment_lines_ratio": 0.053138805256197415,
+      "docs_lines": 16785,
+      "empty_lines": 24663,
+      "empty_lines_ratio": 0.11566166746391289,
+      "files_analyzed": 536,
+      "function_lines": 79549,
+      "function_lines_ratio": 0.3730596433964565,
+      "mean_lines_per_function": 16.005835010060363,
+      "num_classes": 1335,
+      "num_functions": 4970,
       "pypi_version": "0.1.29",
-      "total_lines": 207018
+      "total_lines": 213234
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -34,14 +34,14 @@
     },
     "workflow_status": {
       "last_run_status": "success",
-      "last_success_timestamp": "2026-12-20T08:47:32Z",
-      "recent_failure_count": 3,
-      "run_url": "https://github.com/thorwhalen/ps/actions/runs/50603664895",
+      "last_success_timestamp": "2026-12-20T21:42:44Z",
+      "recent_failure_count": 2,
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/50683621597",
       "total_runs_analyzed": 10
     }
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-20T21:42:41.953402Z",
+  "timestamp": "2026-12-20T21:44:37.498807Z",
   "workflow_status": {}
 }
