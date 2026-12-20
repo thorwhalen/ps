@@ -21,6 +21,8 @@ Two ways to get the environment, and one way to talk to it:
   (:func:`lock_requirements` reads it back), and :func:`cli` is a ready
   ``build`` / ``status`` / ``lock`` command line over a host's named environments
   (:func:`build_envs` and :func:`env_status` are its parts, for a host's own).
+- :class:`WorkerPool` shares workers across threads: one per key, made once, under a
+  lock (so an environment is never built twice at once), closed together.
 - :class:`Worker` keeps one process of an environment alive, running an **adapter
   file**, and talks to it in JSON lines, so a model loads once instead of once per
   call. :func:`run_process` is the one-shot alternative: run a command, get
@@ -1307,6 +1309,67 @@ class Worker:
             self.close()
         except Exception:  # noqa: BLE001 - nothing to report to at collection time
             pass
+
+
+class WorkerPool:
+    """Workers shared across threads: one per distinct set of keyword arguments, each made once.
+
+    ``make(**key)`` builds a :class:`Worker` (or anything with ``close()``); the pool
+    calls it the first time a key is asked for, under one lock for the whole pool, so
+    two threads asking at once never build the same environment twice (every key
+    usually builds into the same environment folder). The key is the keyword
+    arguments themselves, compared as sorted JSON (a ``Path`` as its string), so
+    ``get(a=1, b=2)`` and ``get(b=2, a=1)`` are the same worker.
+
+    >>> made = []
+    >>> pool = WorkerPool(lambda **key: made.append(key) or object())
+    >>> pool.get(model="m", threads=2) is pool.get(threads=2, model="m")
+    True
+    >>> pool.get(model="other") is pool.get(model="m", threads=2)
+    False
+    >>> made
+    [{'model': 'm', 'threads': 2}, {'model': 'other'}]
+    >>> pool.close()
+
+    Args:
+        make: ``(**key) -> Worker``, e.g. a function wrapping :func:`ensure_env`
+            and :class:`Worker` for one adapter.
+    """
+
+    def __init__(self, make: Callable[..., Any]):
+        self._make = make
+        self._workers: dict = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _key(key: Mapping) -> str:
+        try:
+            return json.dumps(key, sort_keys=True, default=str)
+        except TypeError as error:  # a non-string dict key, say
+            raise ValueError(f"WorkerPool keys must be JSON-like: {error}") from None
+
+    def get(self, **key) -> Any:
+        """The worker for ``key`` (the keyword arguments), made on first use."""
+        k = self._key(key)
+        if (worker := self._workers.get(k)) is not None:
+            return worker
+        with self._lock:
+            if k not in self._workers:
+                self._workers[k] = self._make(**key)
+            return self._workers[k]
+
+    def close(self) -> None:
+        """Close every worker (freeing their memory); the next ``get`` starts afresh.
+
+        One worker that fails to close does not keep the rest from closing.
+        """
+        with self._lock:
+            workers, self._workers = list(self._workers.values()), {}
+        for worker in workers:
+            try:
+                worker.close()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 def _terminate(proc, *, close_stdout: bool = True) -> None:

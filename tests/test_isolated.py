@@ -865,3 +865,79 @@ def test_a_relative_python_path_is_resolved_against_the_host_directory(tmp_path)
     w = Worker(os.path.join("envs", "x", "bin", "python"), tmp_path / "a.py")
     assert w.python == os.path.abspath(os.path.join("envs", "x", "bin", "python"))
     assert Worker("python3", tmp_path / "a.py").python == "python3"  # PATH lookup kept
+
+
+# WorkerPool ---------------------------------------------------------------------------
+
+
+def test_a_pool_makes_each_key_once_even_across_threads():
+    import threading
+
+    made, closed = [], []
+
+    class Fake:
+        def __init__(self, key):
+            self.key = key
+
+        def close(self):
+            closed.append(self.key)
+
+    def make(**key):
+        made.append(key)
+        time.sleep(0.05)  # an environment build: unguarded threads would all run it
+        return Fake(key)
+
+    pool = isolated.WorkerPool(make)
+    got = []
+    threads = [
+        threading.Thread(target=lambda: got.append(pool.get(model="m", threads=2)))
+        for _ in range(4)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(10)
+    assert len(made) == 1 and len({id(w) for w in got}) == 1
+    assert pool.get(threads=2, model="m") is got[0]  # keyword order is not the key
+    assert pool.get(model="m", threads=3) is not got[0]
+    pool.close()
+    assert len(closed) == 2
+    assert pool.get(model="m", threads=2) is not got[0]  # afresh after close
+
+
+def test_a_failed_make_is_not_cached_and_a_failed_close_does_not_stop_the_others():
+    calls = {"n": 0}
+    closed = []
+
+    class Fake:
+        def __init__(self, bad):
+            self.bad = bad
+
+        def close(self):
+            closed.append(self.bad)
+            if self.bad:
+                raise RuntimeError("stuck")
+
+    def make(**key):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("build failed")
+        return Fake(key.get("bad", False))
+
+    pool = isolated.WorkerPool(make)
+    with pytest.raises(RuntimeError, match="build failed"):
+        pool.get(a=1)
+    pool.get(a=1)  # tried again
+    pool.get(bad=True)
+    pool.get(c=3)
+    pool.close()
+    assert sorted(closed) == [False, False, True]
+
+
+def test_a_pool_key_that_is_not_json_like_is_refused_by_name():
+    pool = isolated.WorkerPool(lambda **k: object())
+    from pathlib import Path as _P
+
+    assert pool.get(path=_P("/x")) is pool.get(path="/x")  # a Path is its string
+    with pytest.raises(ValueError, match="JSON-like"):
+        pool.get(opts={1: "a", "b": 2})
