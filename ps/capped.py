@@ -15,8 +15,11 @@ What the cap is, and is not:
   command exits, whatever it left in its session is killed.
 - It samples: a job can pass the cap and grow by what it allocates in ``every``
   seconds before it is stopped.
-- On Linux the footprint is ``VmRSS + VmSwap``, which counts memory shared between
-  forked workers once per worker: the cap errs towards killing too early there.
+- On Linux the tree's footprint is the proportional set size (``Pss + SwapPss``, each
+  shared page charged once across its sharers), so forked workers are not counted
+  once per worker; where ``smaps_rollup`` is unreadable it falls back to ``VmRSS +
+  VmSwap``, which does, and the cap errs towards killing too early. The cost of the
+  two errors is :data:`ERROR_COSTS`.
 - It needs a footprint reader (macOS, Linux); elsewhere it refuses to start rather
   than run without a cap.
 - It cannot survive its own SIGKILL (the job, in a session of its own, would run on
@@ -93,9 +96,24 @@ class _Terminated(BaseException):
         self.signum = signum
 
 
+#: What each error of the watchdog costs, relative to a missed kill = 1 per the weights
+#: below (data, to be revised by the owner of the job; the defaults assume a shared
+#: machine where one runaway tree can freeze everyone). A wrong kill loses the job's
+#: work; a missed kill risks the machine's memory, so the cap errs towards killing.
+ERROR_COSTS = {
+    "wrong_kill": 1,  # the tree was within the cap (shared pages counted twice, say)
+    "missed_kill": 10,  # the tree was over the cap and kept running
+}
+
+
 def tree_footprint(pid: int) -> int:
-    """Bytes of memory the process ``pid`` and all it started cost (those readable); 0 if gone."""
-    return sum(footprint(p) or 0 for p in [pid, *descendants(pid)])
+    """Bytes of memory the process ``pid`` and all it started cost (those readable); 0 if gone.
+
+    Proportional on Linux (:func:`ps.memory.footprint`), so shared pages count once.
+    """
+    return sum(
+        footprint(p, proportional=True) or 0 for p in [pid, *descendants(pid)]
+    )
 
 
 def _log_to_stderr(message: str) -> None:

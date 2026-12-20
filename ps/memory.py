@@ -349,11 +349,29 @@ def parent_pid(pid: int) -> Optional[int]:
     return None
 
 
-def footprint(pid: int) -> Optional[int]:
+def _linux_proportional(text: Optional[str]) -> Optional[int]:
+    """``Pss + SwapPss`` (bytes) from the text of ``/proc/<pid>/smaps_rollup``; None if absent.
+
+    >>> _linux_proportional("Rss: 100 kB\\nPss: 60 kB\\nSwap: 10 kB\\nSwapPss: 4 kB\\n")
+    65536
+    """
+    fields = _kb_fields(text)
+    if "Pss" not in fields:
+        return None
+    return fields["Pss"] + fields.get("SwapPss", fields.get("Swap", 0))
+
+
+def footprint(pid: int, *, proportional: bool = False) -> Optional[int]:
     """What process ``pid`` costs the machine in memory, in bytes (``None`` if unknown).
 
     macOS: the physical footprint (counts compressed, swapped and GPU memory). Linux:
     resident plus swapped (``VmRSS + VmSwap``).
+
+    ``proportional`` (Linux only, ignored elsewhere): charge each shared page once
+    across the processes that share it (``Pss + SwapPss`` from ``smaps_rollup``), so
+    the footprints of a forked tree add up to what the tree really uses; it falls
+    back to the plain figure where the kernel has no ``smaps_rollup`` (before 4.14)
+    or it cannot be read. Slower: the kernel walks the process's mappings.
 
     >>> import os
     >>> mine = footprint(os.getpid())
@@ -368,6 +386,10 @@ def footprint(pid: int) -> Optional[int]:
         status = _kb_fields(_read(f"/proc/{int(pid)}/status"))
         if "VmRSS" not in status:
             return None  # gone, or a kernel thread
+        if proportional:
+            pss = _linux_proportional(_read(f"/proc/{int(pid)}/smaps_rollup"))
+            if pss is not None:
+                return pss
         return status["VmRSS"] + status.get("VmSwap", 0)
     return None
 

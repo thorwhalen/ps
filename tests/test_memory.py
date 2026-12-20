@@ -131,3 +131,23 @@ def test_unsupported_platform_answers_none(monkeypatch):
     assert memory.footprint(os.getpid()) is None
     assert memory.peak_footprint(os.getpid()) is None
     assert memory.environ_values(os.getpid(), ["PATH"]) is None
+
+
+def test_proportional_reads_pss_and_swappss_from_a_smaps_rollup():
+    text = "Rss:   100 kB\nPss:    60 kB\nSwap:   10 kB\nSwapPss: 4 kB\n"
+    assert memory._linux_proportional(text) == (60 + 4) * 1024
+    assert memory._linux_proportional("Pss: 60 kB\nSwap: 10 kB\n") == 70 * 1024  # no SwapPss
+    assert memory._linux_proportional("Rss: 100 kB\n") is None  # an old kernel
+    assert memory._linux_proportional(None) is None
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="/proc is Linux")
+def test_proportional_footprint_falls_back_without_smaps_rollup(monkeypatch):
+    real = memory._read
+    monkeypatch.setattr(memory, "_read", lambda p: None if p.endswith("smaps_rollup") else real(p))
+    mine = os.getpid()
+    assert memory.footprint(mine, proportional=True) == memory.footprint(mine)
+
+
+def test_proportional_is_ignored_where_there_is_no_smaps():
+    assert memory.footprint(os.getpid(), proportional=True) is not None or sys.platform not in ("darwin", "linux")

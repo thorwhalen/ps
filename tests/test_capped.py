@@ -268,3 +268,13 @@ print("rc", int(code), flush=True)
 
 def test_run_capped_is_reachable_from_the_package():
     assert ps.run_capped is run_capped and "run_capped" in dir(ps)
+
+
+def test_tree_footprint_asks_for_the_proportional_figure(monkeypatch):
+    from ps import capped
+
+    seen = []
+    monkeypatch.setattr(capped, "descendants", lambda pid: [pid + 1])
+    monkeypatch.setattr(capped, "footprint", lambda p, **kw: seen.append((p, kw)) or 5)
+    assert capped.tree_footprint(10) == 10
+    assert seen == [(10, {"proportional": True}), (11, {"proportional": True})]
