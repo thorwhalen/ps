@@ -969,3 +969,58 @@ def test_a_worker_that_fails_to_close_is_a_warning():
     pool.get(a=1)
     with pytest.warns(UserWarning, match="stuck"):
         pool.close()
+
+
+def test_threads_of_one_process_exclude_each_other_on_a_lock_file(tmp_path, monkeypatch):
+    """Even when the OS lock lets a second thread of the process in (NFS flock), the thread lock holds it out."""
+    import threading
+    import time
+
+    monkeypatch.setattr(isolated, "_try_lock", lambda fd: True)  # an OS lock that excludes no thread
+    inside, overlap = [0], []
+
+    def work():
+        with isolated._file_lock(tmp_path / "x.lock", timeout_s=10):
+            inside[0] += 1
+            overlap.append(inside[0])
+            time.sleep(0.05)
+            inside[0] -= 1
+
+    threads = [threading.Thread(target=work) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    assert overlap == [1, 1, 1, 1]
+
+
+def test_a_thread_waiting_on_a_lock_file_times_out_and_tells_once(tmp_path, monkeypatch):
+    import threading
+
+    monkeypatch.setattr(isolated, "_try_lock", lambda fd: True)  # only the thread lock excludes
+    held, release, told = threading.Event(), threading.Event(), []
+
+    def hold():
+        with isolated._file_lock(tmp_path / "y.lock", timeout_s=5):
+            held.set()
+            release.wait(10)
+
+    t = threading.Thread(target=hold)
+    t.start()
+    held.wait(5)
+    try:
+        with pytest.raises(TimeoutError, match="another thread"):
+            with isolated._file_lock(tmp_path / "y.lock", timeout_s=0.3, on_wait=lambda: told.append(1)):
+                pass
+        assert told == [1]
+
+        waiter = threading.Thread(
+            target=lambda: isolated._file_lock(tmp_path / "y.lock", timeout_s=float("inf")).__enter__()
+        )  # an unbounded wait must not overflow
+        waiter.daemon = True
+        waiter.start()
+        waiter.join(0.3)
+        assert waiter.is_alive()  # waiting, not crashed
+    finally:
+        release.set()
+        t.join(10)
