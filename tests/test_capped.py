@@ -147,8 +147,10 @@ def test_tree_footprint_counts_the_children():
             time.sleep(0.05)
         kids = descendants(parent.pid)
         assert kids
-        # more than the parent alone (readings drift a little between two calls)
-        assert tree_footprint(parent.pid) > 1.5 * min(footprint(p) or 0 for p in [parent.pid, *kids])
+        # more than any one of them alone (shared pages are charged proportionally on
+        # Linux, so the sum is not twice one process: the child shares the interpreter)
+        alone = [footprint(p, proportional=True) or 0 for p in [parent.pid, *kids]]
+        assert tree_footprint(parent.pid) > max(alone)
         assert tree_footprint(2**22 + 7) == 0  # no such process
     finally:
         kill_process_tree(parent)
