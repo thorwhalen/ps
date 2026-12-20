@@ -994,10 +994,11 @@ def test_threads_of_one_process_exclude_each_other_on_a_lock_file(tmp_path, monk
     assert overlap == [1, 1, 1, 1]
 
 
-def test_a_thread_waiting_on_a_lock_file_times_out(tmp_path):
+def test_a_thread_waiting_on_a_lock_file_times_out_and_tells_once(tmp_path, monkeypatch):
     import threading
 
-    held, release = threading.Event(), threading.Event()
+    monkeypatch.setattr(isolated, "_try_lock", lambda fd: True)  # only the thread lock excludes
+    held, release, told = threading.Event(), threading.Event(), []
 
     def hold():
         with isolated._file_lock(tmp_path / "y.lock", timeout_s=5):
@@ -1008,9 +1009,18 @@ def test_a_thread_waiting_on_a_lock_file_times_out(tmp_path):
     t.start()
     held.wait(5)
     try:
-        with pytest.raises(TimeoutError, match="y.lock"):
-            with isolated._file_lock(tmp_path / "y.lock", timeout_s=0.3):
+        with pytest.raises(TimeoutError, match="another thread"):
+            with isolated._file_lock(tmp_path / "y.lock", timeout_s=0.3, on_wait=lambda: told.append(1)):
                 pass
+        assert told == [1]
+
+        waiter = threading.Thread(
+            target=lambda: isolated._file_lock(tmp_path / "y.lock", timeout_s=float("inf")).__enter__()
+        )  # an unbounded wait must not overflow
+        waiter.daemon = True
+        waiter.start()
+        waiter.join(0.3)
+        assert waiter.is_alive()  # waiting, not crashed
     finally:
         release.set()
         t.join(10)

@@ -449,13 +449,13 @@ def _thread_lock(path: Path, *, timeout_s: float, on_wait=None):
     Where ``flock`` is emulated with per-process ``fcntl`` locks (Linux NFS), two
     threads of one process would both get the OS lock; this one keeps them apart.
     """
-    key = os.path.abspath(path)
+    key = os.path.realpath(path)
     with _THREAD_LOCKS_GUARD:
         lock = _THREAD_LOCKS.setdefault(key, threading.Lock())
     if not lock.acquire(blocking=False):
         if on_wait is not None:
             on_wait()
-        if not lock.acquire(timeout=max(timeout_s, 0)):
+        if not lock.acquire(timeout=min(max(timeout_s, 0), threading.TIMEOUT_MAX)):
             raise TimeoutError(
                 f"{path} has been locked by another thread for over {timeout_s:.0f} s"
             )
@@ -489,13 +489,16 @@ def _file_lock(
 
     with _thread_lock(path, timeout_s=timeout_s, on_wait=tell_once):
         with _os_file_lock(
-            path, timeout_s=timeout_s - (time.monotonic() - start), on_wait=tell_once
+            path,
+            timeout_s=timeout_s - (time.monotonic() - start),
+            on_wait=tell_once,
+            total_s=timeout_s,
         ):
             yield
 
 
 @contextmanager
-def _os_file_lock(path: Path, *, timeout_s: float, on_wait=None):
+def _os_file_lock(path: Path, *, timeout_s: float, on_wait=None, total_s=None):
     deadline, waited = time.monotonic() + timeout_s, False
     while True:
         fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
@@ -513,7 +516,7 @@ def _os_file_lock(path: Path, *, timeout_s: float, on_wait=None):
             if time.monotonic() >= deadline:
                 raise TimeoutError(
                     f"{path} has been locked by another process for over "
-                    f"{timeout_s:.0f} s"
+                    f"{(timeout_s if total_s is None else total_s):.0f} s"
                 )
         except BaseException:
             os.close(fd)
