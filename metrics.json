@@ -1,5 +1,5 @@
 {
-  "collection_duration_seconds": 1.9502716064453125,
+  "collection_duration_seconds": 2.308990001678467,
   "commit_message": "capped: edge cases from the #34 review (#41)\n\n* capped: nice the whole process group, accept any integral nice, Popen inside the guarded block (#37)\n\n* capped: _renice_group helper with a test that fails without it; clamp; review fixes",
   "commit_sha": "3f672d84482cbccdeb45d5a687efd592b7a62d55",
   "metrics": {
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 11337,
-      "comment_lines_ratio": 0.05315223659473119,
-      "docs_lines": 16803,
-      "empty_lines": 24673,
-      "empty_lines_ratio": 0.11567655759917109,
-      "files_analyzed": 536,
-      "function_lines": 79582,
-      "function_lines_ratio": 0.3731111663298842,
-      "mean_lines_per_function": 16.00603378921963,
-      "num_classes": 1335,
-      "num_functions": 4972,
+      "comment_lines": 10956,
+      "comment_lines_ratio": 0.05290708904771103,
+      "docs_lines": 15908,
+      "empty_lines": 23636,
+      "empty_lines_ratio": 0.11413946300946494,
+      "files_analyzed": 525,
+      "function_lines": 75260,
+      "function_lines_ratio": 0.3634344214796214,
+      "mean_lines_per_function": 16.115631691648822,
+      "num_classes": 1274,
+      "num_functions": 4670,
       "pypi_version": "0.1.31",
-      "total_lines": 213293
+      "total_lines": 207080
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-20T21:59:12.811491Z",
+  "timestamp": "2026-12-20T21:59:20.746911Z",
   "workflow_status": {}
 }
