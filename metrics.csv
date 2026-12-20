@@ -1,8 +1,14 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-20T21:51:54.596198Z
-commit_sha,56b21d07359d884b5bd3dbdcef4e99711517780c
-commit_message,Merge 8260c91da09f38fb7c21084043645e526174f441 into e8e951010d51b4614c124f69a7433a54dd5660eb
+timestamp,2026-12-20T21:54:01.820375Z
+commit_sha,b7e06d2fe2920d3573d5e50ddfbc0773b15680ed
+commit_message,"memory: proportional footprint for capped trees on Linux (#40)
+
+* memory: footprint(proportional=True) reads Pss on Linux; run_capped sums it (#36)
+
+* memory: review fixes (Linux path tested everywhere, ERROR_COSTS exported and corrected, SwapPss only)
+
+* capped: the tree test fits proportional footprints (a child shares the interpreter's pages)"
 python_version,3.10
 metrics.umpyre_stats.num_functions,4971
 metrics.umpyre_stats.num_classes,1335
@@ -18,9 +24,9 @@ metrics.umpyre_stats.mean_lines_per_function,16.007443170388253
 metrics.umpyre_stats.files_analyzed,536
 metrics.umpyre_stats.pypi_version,0.1.30
 metrics.workflow_status.last_run_status,failure
-metrics.workflow_status.last_success_timestamp,2026-12-20T21:48:37Z
+metrics.workflow_status.last_success_timestamp,2026-12-20T21:52:00Z
 metrics.workflow_status.recent_failure_count,6
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/50684399755
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/50684805988
 metrics.workflow_status.total_runs_analyzed,10
 metrics.wily.cyclomatic_avg,0.0
 metrics.wily.maintainability_index,0.0
@@ -33,4 +39,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,2.4387857913970947
+collection_duration_seconds,2.396108388900757
