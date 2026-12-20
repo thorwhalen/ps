@@ -456,7 +456,9 @@ def _file_lock(
             if _try_lock(fd):
                 if _is_file_at(fd, path):
                     break
-                _unlock(fd)  # the file was replaced or removed under us: lock the new one
+                _unlock(
+                    fd
+                )  # the file was replaced or removed under us: lock the new one
                 continue
             if not waited and on_wait is not None:
                 waited = True
