@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 1.8767132759094238,
-  "commit_message": "capped: _renice_group helper with a test that fails without it; clamp; review fixes",
-  "commit_sha": "566638e9d151c09bf91bdb54bd1c4e97c5adc20e",
+  "collection_duration_seconds": 2.3525333404541016,
+  "commit_message": "Merge 566638e9d151c09bf91bdb54bd1c4e97c5adc20e into e59fbfe828f109d498aa5c7bd16703d7c558392e",
+  "commit_sha": "a6bbaebbc6985873eb6400c790c9e41a08045db9",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -22,7 +22,7 @@
       "mean_lines_per_function": 16.00603378921963,
       "num_classes": 1335,
       "num_functions": 4972,
-      "pypi_version": "0.1.30",
+      "pypi_version": "0.1.31",
       "total_lines": 213293
     },
     "wily": {
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-20T21:57:11.994715Z",
+  "timestamp": "2026-12-20T21:57:15.983985Z",
   "workflow_status": {}
 }
