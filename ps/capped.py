@@ -154,8 +154,14 @@ def _terminating_signals_raise():
 
 def _validate(cmd, max_bytes, every, nice, stdout, stderr) -> None:
     if isinstance(cmd, (str, bytes)) or not len(cmd):
-        raise ValueError(f"cmd is a non-empty list of arguments (no shell), not {cmd!r}")
-    if not (isinstance(max_bytes, numbers.Real) and max_bytes > 0 and math.isfinite(max_bytes)):
+        raise ValueError(
+            f"cmd is a non-empty list of arguments (no shell), not {cmd!r}"
+        )
+    if not (
+        isinstance(max_bytes, numbers.Real)
+        and max_bytes > 0
+        and math.isfinite(max_bytes)
+    ):
         raise ValueError(f"max_bytes is a positive number of bytes, not {max_bytes!r}")
     if not (isinstance(every, numbers.Real) and every > 0 and math.isfinite(every)):
         raise ValueError(f"every is a positive number of seconds, not {every!r}")
@@ -224,7 +230,11 @@ def run_capped(
         try:
             if nice is not None and os.name != "nt":
                 try:
-                    os.setpriority(os.PRIO_PROCESS, process.pid, min(19, os.getpriority(os.PRIO_PROCESS, 0) + nice))
+                    os.setpriority(
+                        os.PRIO_PROCESS,
+                        process.pid,
+                        min(19, os.getpriority(os.PRIO_PROCESS, 0) + nice),
+                    )
                 except OSError:  # it is already gone, or not ours to renice
                     pass
             while True:

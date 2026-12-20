@@ -31,9 +31,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "capped",
         help="run a command niced, and kill it if its process tree passes a memory cap",
     )
-    capped.add_argument("--max-gb", type=_positive_finite, required=True, help="cap, in GiB")
+    capped.add_argument(
+        "--max-gb", type=_positive_finite, required=True, help="cap, in GiB"
+    )
     capped.add_argument("--nice", type=int, default=DFLT_NICE)
-    capped.add_argument("--every", type=float, default=DFLT_EVERY_S, help="seconds between readings")
+    capped.add_argument(
+        "--every", type=float, default=DFLT_EVERY_S, help="seconds between readings"
+    )
     capped.add_argument("cmd", nargs=argparse.REMAINDER, help="-- then the command")
     args = parser.parse_args(argv)
     cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
