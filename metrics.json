@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 2.90986704826355,
-  "commit_message": "isolated: thread lock ahead of the OS file lock (#39)\n\n* isolated: a process-wide thread lock per lock file, taken before the OS lock (#35)\n\n* isolated: thread lock review fixes (unbounded timeout, realpath key, total in message, real test)",
-  "commit_sha": "0beff72e80f3725f9194bcb281d10087baf2d98c",
+  "collection_duration_seconds": 2.3869519233703613,
+  "commit_message": "capped: the tree test fits proportional footprints (a child shares the interpreter's pages)",
+  "commit_sha": "8260c91da09f38fb7c21084043645e526174f441",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -11,37 +11,37 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 10950,
-      "comment_lines_ratio": 0.052893184749373254,
-      "docs_lines": 15890,
-      "empty_lines": 23626,
-      "empty_lines_ratio": 0.11412368793504041,
+      "comment_lines": 10956,
+      "comment_lines_ratio": 0.052909899598684494,
+      "docs_lines": 15903,
+      "empty_lines": 23633,
+      "empty_lines_ratio": 0.11413103844612182,
       "files_analyzed": 525,
-      "function_lines": 75227,
-      "function_lines_ratio": 0.36337859444210974,
-      "mean_lines_per_function": 16.115467009425878,
+      "function_lines": 75251,
+      "function_lines_ratio": 0.3634102642114464,
+      "mean_lines_per_function": 16.117155707860356,
       "num_classes": 1274,
-      "num_functions": 4668,
+      "num_functions": 4669,
       "pypi_version": "0.1.29",
-      "total_lines": 207021
+      "total_lines": 207069
     },
     "wily": {
       "cyclomatic_avg": 0.0,
-      "error": "wily report failed: Usage: wily report [OPTIONS] FILE [METRICS]...\nTry 'wily report --help' for help.\n\nError: Invalid value for '-f' / '--format': 'json' is not one of 'CONSOLE', 'HTML'.\n",
+      "error": "wily build failed: \u001b[31mFailed to setup archiver: 'Dirty repository, make sure you commit/stash files first'\u001b[0m\n",
       "files_analyzed": 0,
       "maintainability_index": 0.0,
       "total_loc": 0
     },
     "workflow_status": {
       "last_run_status": "failure",
-      "last_success_timestamp": "2026-12-20T21:44:43Z",
-      "recent_failure_count": 3,
-      "run_url": "https://github.com/thorwhalen/ps/actions/runs/50684103489",
+      "last_success_timestamp": "2026-12-20T21:48:37Z",
+      "recent_failure_count": 6,
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/50684399755",
       "total_runs_analyzed": 10
     }
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-20T21:47:06.005295Z",
+  "timestamp": "2026-12-20T21:51:36.450749Z",
   "workflow_status": {}
 }
