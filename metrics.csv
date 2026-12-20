@@ -1,26 +1,26 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-20T08:25:09.214987Z
-commit_sha,18bd81e840e7328ae7f0e51b48956cf5a020b1ee
-commit_message,"_file_lock: raise on non-contention errors, verify the locked file is the one at the path, cwd-free tests (ps#30 review)"
+timestamp,2026-12-20T08:25:22.111496Z
+commit_sha,9b888b25e07a5e1f6d6eb801a47295bd7a987892
+commit_message,Merge 3028b85a8fcc64474b8bb4980e269a7c8c3e4a3d into cae66b50b8f59e8407056f14d9e8b4c0dfca0fbf
 python_version,3.10
-metrics.umpyre_stats.num_functions,4946
-metrics.umpyre_stats.num_classes,1331
-metrics.umpyre_stats.total_lines,212758
-metrics.umpyre_stats.empty_lines,24586
+metrics.umpyre_stats.num_functions,4950
+metrics.umpyre_stats.num_classes,1333
+metrics.umpyre_stats.total_lines,212920
+metrics.umpyre_stats.empty_lines,24615
 metrics.umpyre_stats.comment_lines,11328
-metrics.umpyre_stats.docs_lines,16704
-metrics.umpyre_stats.function_lines,79247
-metrics.umpyre_stats.empty_lines_ratio,0.11555852188871864
-metrics.umpyre_stats.comment_lines_ratio,0.053243591310315
-metrics.umpyre_stats.function_lines_ratio,0.3724748305586629
-metrics.umpyre_stats.mean_lines_per_function,16.02244237767893
-metrics.umpyre_stats.files_analyzed,534
+metrics.umpyre_stats.docs_lines,16721
+metrics.umpyre_stats.function_lines,79321
+metrics.umpyre_stats.empty_lines_ratio,0.11560680067631035
+metrics.umpyre_stats.comment_lines_ratio,0.05320308096937817
+metrics.umpyre_stats.function_lines_ratio,0.3725389817771933
+metrics.umpyre_stats.mean_lines_per_function,16.024444444444445
+metrics.umpyre_stats.files_analyzed,536
 metrics.umpyre_stats.pypi_version,0.1.26
 metrics.workflow_status.last_run_status,success
-metrics.workflow_status.last_success_timestamp,2026-12-20T08:20:57Z
-metrics.workflow_status.recent_failure_count,3
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/50601090948
+metrics.workflow_status.last_success_timestamp,2026-12-20T08:25:16Z
+metrics.workflow_status.recent_failure_count,2
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/50601499409
 metrics.workflow_status.total_runs_analyzed,10
 metrics.wily.cyclomatic_avg,0.0
 metrics.wily.maintainability_index,0.0
@@ -33,4 +33,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,2.069014549255371
+collection_duration_seconds,2.047820806503296
