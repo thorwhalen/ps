@@ -325,6 +325,7 @@ def test_a_lock_held_by_a_live_process_times_out(tmp_path, fake_uv):
         holder.stdout.close()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="flock and unlinking an open file are POSIX")
 def test_a_filesystem_without_locks_raises_instead_of_waiting(tmp_path, fake_uv, monkeypatch):
     import fcntl
 
@@ -337,6 +338,7 @@ def test_a_filesystem_without_locks_raises_instead_of_waiting(tmp_path, fake_uv,
     assert not fake_uv.commands
 
 
+@pytest.mark.skipif(os.name == "nt", reason="flock and unlinking an open file are POSIX")
 def test_a_lock_on_a_file_that_was_deleted_is_not_taken_as_the_lock(tmp_path):
     path = tmp_path / "x.lock"
     fd = os.open(path, os.O_RDWR | os.O_CREAT)
