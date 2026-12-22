@@ -228,3 +228,14 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           ignore: "tests/,scrap/,examples/"
+
+  # The msvcrt branch of ps's build lock (ps#35): the whole suite is POSIX-shaped,
+  # so only the lock tests run on Windows, and their failure fails the run.
+  windows-lock:
+    name: Windows lock tests
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: uv run --no-project --with pytest --with-editable . python -m pytest tests/test_file_lock.py -o addopts= --noconftest -q

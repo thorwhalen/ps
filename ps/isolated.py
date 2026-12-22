@@ -440,6 +440,19 @@ def _is_file_at(fd: int, path: Path) -> bool:
 
 _THREAD_LOCKS: dict = {}
 _THREAD_LOCKS_GUARD = threading.Lock()
+_HELD = threading.local()  # the lock paths this thread holds
+
+
+def _reset_thread_locks() -> None:
+    """In a forked child: the parent's other threads are gone, so are their holds."""
+    global _THREAD_LOCKS_GUARD, _HELD
+    _THREAD_LOCKS.clear()
+    _THREAD_LOCKS_GUARD = threading.Lock()
+    _HELD = threading.local()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_reset_thread_locks)
 
 
 @contextmanager
@@ -448,8 +461,13 @@ def _thread_lock(path: Path, *, timeout_s: float, on_wait=None):
 
     Where ``flock`` is emulated with per-process ``fcntl`` locks (Linux NFS), two
     threads of one process would both get the OS lock; this one keeps them apart.
+    Not re-entrant: a thread asking for a lock it holds raises ``RuntimeError``
+    at once rather than waiting out its timeout.
     """
     key = os.path.realpath(path)
+    held = _HELD.__dict__.setdefault("keys", set())
+    if key in held:
+        raise RuntimeError(f"{path} is already locked by this thread (not re-entrant)")
     with _THREAD_LOCKS_GUARD:
         lock = _THREAD_LOCKS.setdefault(key, threading.Lock())
     if not lock.acquire(blocking=False):
@@ -459,9 +477,11 @@ def _thread_lock(path: Path, *, timeout_s: float, on_wait=None):
             raise TimeoutError(
                 f"{path} has been locked by another thread for over {timeout_s:.0f} s"
             )
+    held.add(key)
     try:
         yield
     finally:
+        held.discard(key)
         lock.release()
 
 
@@ -477,6 +497,8 @@ def _file_lock(
     The kernel releases the lock when its holder dies (killed, out of memory), so
     there is never a stale lock to break: unlike :func:`_dir_lock`, a holder that
     crashed cannot block anyone. The (empty) file stays; only its lock matters.
+    Deleting it while it is held lets the next caller lock a new file beside the
+    holder: do not delete lock files of a running build.
     ``on_wait`` is called once, when the lock is found held. Threads of this process
     queue on :func:`_thread_lock` first.
     """
