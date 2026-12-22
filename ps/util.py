@@ -275,8 +275,9 @@ def start_time(pid: int):
     Two readings are equal only for the same process, so a pid that now belongs to a
     later process can be told apart from the one first seen under it. Starts no
     process: ``proc_pidinfo`` on macOS, ``/proc/<pid>/stat`` on Linux,
-    ``GetProcessTimes`` on Windows; ``None`` for a process that is gone, and always
-    ``None`` elsewhere.
+    ``GetProcessTimes`` on Windows; ``None`` for a process that is gone (on Linux that
+    includes a zombie: ended, but not yet collected by its parent), and always ``None``
+    elsewhere.
 
     >>> import os, sys
     >>> mine = start_time(os.getpid())
@@ -296,7 +297,13 @@ def start_time(pid: int):
         except OSError:
             return None
         fields = stat[stat.rfind(")") + 2 :].split()
-        return fields[19] if len(fields) > 19 else None  # field 22: starttime, in ticks
+        if len(fields) <= 19:
+            return None
+        # fields[0] is the state, fields[17] the number of threads: a process whose
+        # first thread has ended also reads "Z", but its other threads still run
+        if fields[0] in ("Z", "X") and int(fields[17]) <= 1:
+            return None
+        return fields[19]  # field 22: starttime, in ticks
     if sys.platform == "darwin":
         return _darwin_start_time(pid)
     return None

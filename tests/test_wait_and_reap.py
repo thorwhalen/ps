@@ -218,3 +218,39 @@ def test_start_time_tells_two_processes_apart():
     finally:
         a.kill(), b.kill(), a.wait(), b.wait()
     assert start_time(a.pid) is None
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
+def test_start_time_answers_none_for_a_zombie_only():
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        assert start_time(child.pid) is not None
+        child.kill()
+        os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)  # ended, not collected
+        assert start_time(child.pid) is None
+    finally:
+        child.kill()
+        child.wait()
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
+def test_start_time_still_answers_when_only_the_first_thread_has_ended():
+    code = (
+        "import ctypes, threading, time; "
+        "threading.Thread(target=time.sleep, args=(30,)).start(); "
+        "ctypes.CDLL(None).pthread_exit(None)"
+    )
+    child = subprocess.Popen([sys.executable, "-c", code])
+    try:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            with open(f"/proc/{child.pid}/stat") as f:
+                if f.read().rsplit(")", 1)[1].split()[0] == "Z":
+                    break
+            time.sleep(0.02)
+        else:
+            pytest.skip("the first thread did not end here")
+        assert start_time(child.pid) is not None
+    finally:
+        child.kill()
+        child.wait()
