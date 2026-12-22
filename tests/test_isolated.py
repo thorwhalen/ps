@@ -1024,3 +1024,42 @@ def test_a_thread_waiting_on_a_lock_file_times_out_and_tells_once(tmp_path, monk
     finally:
         release.set()
         t.join(10)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="flock belongs to the open file on POSIX")
+def test_releasing_a_lock_file_frees_it_though_a_copy_of_the_descriptor_remains(tmp_path):
+    """A child forked at an unlucky moment keeps such a copy."""
+    path = tmp_path / "z.lock"
+    with isolated._file_lock(path, timeout_s=5):
+        copy = os.dup(isolated._HELD_FILES[-1][0])
+    try:
+        with isolated._file_lock(path, timeout_s=0.3):
+            pass
+    finally:
+        os.close(copy)
+
+
+def test_a_replaced_lock_file_leaves_no_open_descriptor(tmp_path, monkeypatch):
+    path = tmp_path / "w.lock"
+    opened, closed = [], []
+    real_open, real_close = os.open, os.close
+    answers = iter([False])  # replaced once, then the file that is there
+
+    def spy_open(target, *args, **kwargs):
+        fd = real_open(target, *args, **kwargs)
+        if target == path:
+            opened.append(fd)
+        return fd
+
+    def spy_close(fd):
+        if fd in opened:
+            closed.append(fd)
+        real_close(fd)
+
+    monkeypatch.setattr(isolated, "_is_file_at", lambda fd, p: next(answers, True))
+    monkeypatch.setattr(os, "open", spy_open)
+    monkeypatch.setattr(os, "close", spy_close)
+    with isolated._file_lock(path, timeout_s=5):
+        pass
+    assert len(opened) == 2
+    assert sorted(closed) == sorted(opened)
