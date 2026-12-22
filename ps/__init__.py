@@ -15,7 +15,8 @@ The building blocks live in :mod:`ps.base`:
   to everything discoverable on ``PATH``.
 
 :func:`ps.run_capped` (:mod:`ps.capped`) runs a command niced and kills its process
-tree when it passes a memory cap (``python -m ps capped --max-gb 8 -- <cmd>``).
+tree when it passes a memory cap (``python -m ps capped --max-gb 8 -- <cmd>``); with
+``slots=`` (:mod:`ps.slots`) only so many such jobs run at once on the machine.
 
 :mod:`ps.raw` exposes the same commands as plain module-level globals, and
 :mod:`ps.misc` holds extra helpers such as :func:`ps.misc.run_commands_in_dir`.
