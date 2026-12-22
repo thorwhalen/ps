@@ -1,8 +1,8 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-22T18:55:06.891819Z
-commit_sha,91caf4afa6cf3c9f907f280e8929822c18c15404
-commit_message,"review fix: wait_and_reap keeps remembering zombies, whose groups may hold others (#49)"
+timestamp,2026-12-22T18:55:09.135973Z
+commit_sha,15c74cea8d40d67bdca5a14f00f4b477d9f776c8
+commit_message,Merge 91caf4afa6cf3c9f907f280e8929822c18c15404 into 4df0c2b84f3d2e8166b77c7659d11d42f9494f51
 python_version,3.10
 metrics.umpyre_stats.num_functions,4686
 metrics.umpyre_stats.num_classes,1275
@@ -36,4 +36,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,3.632622480392456
+collection_duration_seconds,3.0707497596740723
