@@ -1,21 +1,21 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-22T19:07:27.720154Z
-commit_sha,998e74001b7813b4463992a8382f70304f4966b4
-commit_message,Merge 11e97ef4194a2d06577f361998969478d586c9c9 into 4df0c2b84f3d2e8166b77c7659d11d42f9494f51
+timestamp,2026-12-22T19:07:30.710425Z
+commit_sha,11e97ef4194a2d06577f361998969478d586c9c9
+commit_message,"review fixes: keep '..' through links, name an unknown user's folder error, make two tests able to fail"
 python_version,3.10
-metrics.umpyre_stats.num_functions,4989
-metrics.umpyre_stats.num_classes,1337
-metrics.umpyre_stats.total_lines,213949
-metrics.umpyre_stats.empty_lines,24732
-metrics.umpyre_stats.comment_lines,11506
-metrics.umpyre_stats.docs_lines,16856
-metrics.umpyre_stats.function_lines,79909
-metrics.umpyre_stats.empty_lines_ratio,0.11559764242880313
-metrics.umpyre_stats.comment_lines_ratio,0.05377917167175355
-metrics.umpyre_stats.function_lines_ratio,0.37349555267844203
-metrics.umpyre_stats.mean_lines_per_function,16.017037482461415
-metrics.umpyre_stats.files_analyzed,537
+metrics.umpyre_stats.num_functions,4687
+metrics.umpyre_stats.num_classes,1276
+metrics.umpyre_stats.total_lines,207736
+metrics.umpyre_stats.empty_lines,23695
+metrics.umpyre_stats.comment_lines,11125
+metrics.umpyre_stats.docs_lines,15961
+metrics.umpyre_stats.function_lines,75587
+metrics.umpyre_stats.empty_lines_ratio,0.11406304155274001
+metrics.umpyre_stats.comment_lines_ratio,0.0535535487349328
+metrics.umpyre_stats.function_lines_ratio,0.363860861863134
+metrics.umpyre_stats.mean_lines_per_function,16.126946874333264
+metrics.umpyre_stats.files_analyzed,526
 metrics.umpyre_stats.pypi_version,0.1.37
 metrics.workflow_status.last_run_status,failure
 metrics.workflow_status.last_success_timestamp,2026-12-22T18:55:16Z
@@ -36,4 +36,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,3.5081868171691895
+collection_duration_seconds,2.4917612075805664
