@@ -326,3 +326,24 @@ def test_renicing_a_group_reaches_a_child_forked_before(tmp_path):
 def test_a_missing_command_raises_cleanly():
     with pytest.raises(FileNotFoundError):
         run_capped(["no-such-binary-ps-37"], max_bytes=2**40, report=None, measure=lambda pid: 1)
+
+
+def test_cwd_and_env_are_the_commands(tmp_path):
+    code = (
+        "import os; open('out.txt', 'w').write("
+        "os.environ['PS_TEST_VAR'] + ' ' + str('PS_TEST_OUTER' in os.environ))"
+    )
+    env = {k: v for k, v in os.environ.items() if k != "PS_TEST_OUTER"}
+    os.environ["PS_TEST_OUTER"] = "1"
+    try:
+        done = run_capped(
+            [sys.executable, "-c", code],
+            max_bytes=2**40,
+            cwd=tmp_path,
+            env={**env, "PS_TEST_VAR": "hi"},
+            report=None,
+            measure=lambda pid: 1,
+        )
+    finally:
+        del os.environ["PS_TEST_OUTER"]
+    assert done == 0 and (tmp_path / "out.txt").read_text() == "hi False"
