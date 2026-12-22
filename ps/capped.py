@@ -45,7 +45,7 @@ import subprocess
 import sys
 import threading
 from contextlib import contextmanager
-from typing import Any, Callable, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 from ps.memory import footprint
 from ps.util import NEW_PROCESS_GROUP, descendants, kill_process_tree
@@ -220,6 +220,8 @@ def run_capped(
     *,
     max_bytes: int,
     nice: Optional[int] = DFLT_NICE,
+    cwd: Any = None,
+    env: Optional[Mapping[str, str]] = None,
     every: float = DFLT_EVERY_S,
     stdout: Any = None,
     stderr: Any = None,
@@ -242,6 +244,9 @@ def run_capped(
         max_bytes: The cap on the tree's summed :func:`ps.memory.footprint`.
         nice: Niceness added on POSIX (``None``: unchanged); on Windows, a positive
             value starts it at below-normal priority.
+        cwd: The folder the command starts in (as ``subprocess.Popen``).
+        env: The command's *whole* environment (as ``subprocess.Popen``; ``None``
+            inherits this one). To add variables: ``env={**os.environ, "K": "v"}``.
         every: Seconds between readings (see the module note on sampling).
         stdout, stderr: As ``subprocess.Popen``, except ``PIPE`` (nothing would read it).
         report: Receives the exit line (default: stderr).
@@ -267,7 +272,9 @@ def run_capped(
     process = None
     with _terminating_signals_raise() as guard:
         try:
-            process = subprocess.Popen(cmd, stdout=stdout, stderr=stderr, **options)
+            process = subprocess.Popen(
+                cmd, cwd=cwd, env=env, stdout=stdout, stderr=stderr, **options
+            )
             if nice is not None and os.name != "nt":
                 _renice_group(process.pid, nice)
             while True:
