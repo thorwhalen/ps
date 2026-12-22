@@ -1,21 +1,21 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-22T07:26:36.935539Z
+timestamp,2026-12-22T07:26:40.177484Z
 commit_sha,a2d5182d3c135b392c7a3edcd3f83ae88e932de5
 commit_message,review fix: refuse a linked folder before marking it stale; replace the marker
 python_version,3.10
-metrics.umpyre_stats.num_functions,4986
-metrics.umpyre_stats.num_classes,1336
-metrics.umpyre_stats.total_lines,213648
-metrics.umpyre_stats.empty_lines,24721
-metrics.umpyre_stats.comment_lines,11347
-metrics.umpyre_stats.docs_lines,16857
-metrics.umpyre_stats.function_lines,79847
-metrics.umpyre_stats.empty_lines_ratio,0.11570901670036696
-metrics.umpyre_stats.comment_lines_ratio,0.0531107241818318
-metrics.umpyre_stats.function_lines_ratio,0.37373155845128436
-metrics.umpyre_stats.mean_lines_per_function,16.014239871640594
-metrics.umpyre_stats.files_analyzed,537
+metrics.umpyre_stats.num_functions,4684
+metrics.umpyre_stats.num_classes,1275
+metrics.umpyre_stats.total_lines,207435
+metrics.umpyre_stats.empty_lines,23684
+metrics.umpyre_stats.comment_lines,10966
+metrics.umpyre_stats.docs_lines,15962
+metrics.umpyre_stats.function_lines,75525
+metrics.umpyre_stats.empty_lines_ratio,0.11417552486321016
+metrics.umpyre_stats.comment_lines_ratio,0.052864752814134545
+metrics.umpyre_stats.function_lines_ratio,0.3640899558897968
+metrics.umpyre_stats.mean_lines_per_function,16.124039282664388
+metrics.umpyre_stats.files_analyzed,526
 metrics.umpyre_stats.pypi_version,0.1.36
 metrics.workflow_status.last_run_status,success
 metrics.workflow_status.last_success_timestamp,2026-12-22T07:26:28Z
@@ -36,4 +36,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,3.210395097732544
+collection_duration_seconds,3.6100270748138428
