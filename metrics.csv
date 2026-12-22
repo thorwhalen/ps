@@ -1,23 +1,23 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-22T19:19:17.637712Z
+timestamp,2026-12-22T19:19:29.760599Z
 commit_sha,fafdd9493889f36fad5b4ab290f46f353c9abe11
 commit_message,"slots: review fixes to the folder path, mark checks and folder errors (#51)
 
 Fixes from an independent review of #45."
 python_version,3.10
-metrics.umpyre_stats.num_functions,4689
-metrics.umpyre_stats.num_classes,1276
-metrics.umpyre_stats.total_lines,207759
-metrics.umpyre_stats.empty_lines,23700
-metrics.umpyre_stats.comment_lines,11127
-metrics.umpyre_stats.docs_lines,15965
-metrics.umpyre_stats.function_lines,75606
-metrics.umpyre_stats.empty_lines_ratio,0.11407448052791937
-metrics.umpyre_stats.comment_lines_ratio,0.05355724661747505
-metrics.umpyre_stats.function_lines_ratio,0.36391203269172456
-metrics.umpyre_stats.mean_lines_per_function,16.124120281509917
-metrics.umpyre_stats.files_analyzed,526
+metrics.umpyre_stats.num_functions,4991
+metrics.umpyre_stats.num_classes,1337
+metrics.umpyre_stats.total_lines,213972
+metrics.umpyre_stats.empty_lines,24737
+metrics.umpyre_stats.comment_lines,11508
+metrics.umpyre_stats.docs_lines,16860
+metrics.umpyre_stats.function_lines,79928
+metrics.umpyre_stats.empty_lines_ratio,0.11560858430074963
+metrics.umpyre_stats.comment_lines_ratio,0.05378273792832707
+metrics.umpyre_stats.function_lines_ratio,0.3735442020451274
+metrics.umpyre_stats.mean_lines_per_function,16.01442596674013
+metrics.umpyre_stats.files_analyzed,537
 metrics.umpyre_stats.pypi_version,0.1.38
 metrics.workflow_status.last_run_status,failure
 metrics.workflow_status.last_success_timestamp,2026-12-22T19:17:00Z
@@ -38,4 +38,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,2.4270739555358887
+collection_duration_seconds,3.351743698120117
