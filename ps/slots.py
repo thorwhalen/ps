@@ -234,7 +234,8 @@ def slot(
         every: Seconds between tries while waiting.
         report: Receives one line if it has to wait; ``None`` is silent.
     """
-    with _hold(
-        n, wait=wait, lock_dir=lock_dir, every=every, report=report
-    ) as (number, _):
+    with _hold(n, wait=wait, lock_dir=lock_dir, every=every, report=report) as (
+        number,
+        _,
+    ):
         yield number
