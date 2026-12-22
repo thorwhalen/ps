@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 3.154142379760742,
-  "commit_message": "fix(isolated): close the lock descriptor exactly once (review)",
-  "commit_sha": "1330c589eb67ba6f1faea7d2814059a8b51dfee2",
+  "collection_duration_seconds": 3.522941827774048,
+  "commit_message": "Merge 1330c589eb67ba6f1faea7d2814059a8b51dfee2 into 0b238f17cf8c50652af26c02ecf92af7375643e3",
+  "commit_sha": "2fe672ae0aa9110a1f803213a29781e4644061e3",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-22T06:15:26.423608Z",
+  "timestamp": "2026-12-22T06:15:30.432980Z",
   "workflow_status": {}
 }
