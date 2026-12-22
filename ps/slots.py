@@ -59,6 +59,14 @@ class SlotFolderError(PermissionError):
     by a relative ``$PS_SLOT_DIR``."""
 
 
+def _expand_home(folder) -> Path:
+    """``folder`` with ``~`` expanded."""
+    try:
+        return Path(folder).expanduser()
+    except RuntimeError as e:  # "~someone": no such user
+        raise SlotFolderError(f"cannot expand the slot folder {folder}: {e}") from e
+
+
 def default_slot_dir() -> Path:
     """``$PS_SLOT_DIR`` (``~`` expanded), else ``/tmp/ps-slots-<uid>``.
 
@@ -67,7 +75,7 @@ def default_slot_dir() -> Path:
     """
     given = os.environ.get(SLOT_DIR_ENV)
     if given:
-        folder = Path(given).expanduser()
+        folder = _expand_home(given)
         if not folder.is_absolute():  # each working directory would get its own slots
             raise SlotFolderError(f"{SLOT_DIR_ENV} must be an absolute path: {given!r}")
         return folder
@@ -84,7 +92,8 @@ def _slot_folder(lock_dir=None) -> Path:
     """The absolute path of the lock folder named by ``lock_dir`` (None: default)."""
     if not lock_dir:
         return default_slot_dir()
-    return Path(os.path.abspath(Path(lock_dir).expanduser()))
+    # not os.path.abspath, which drops ".." textually, wrongly after a symlink
+    return _expand_home(lock_dir).absolute()
 
 
 def _lock_folder(lock_dir) -> Path:

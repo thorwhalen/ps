@@ -247,7 +247,43 @@ def test_a_check_in_progress_does_not_make_a_free_slot_read_as_held(tmp_path):
         path = tmp_path / f"slot-{number}"
     fd = os.open(path, os.O_RDWR)
     try:
+        os.pwrite(fd, mark[1].encode(), 1)  # as if the holder was killed outright
         fcntl.flock(fd, fcntl.LOCK_SH)  # another checker, caught mid-check
         assert not _still_held(path, mark[1])
+    finally:
+        os.close(fd)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks")
+def test_dots_after_a_link_mean_the_same_folder_however_named(tmp_path, monkeypatch):
+    (tmp_path / "real" / "sub").mkdir(parents=True)
+    (tmp_path / "link").symlink_to(tmp_path / "real" / "sub")
+    named = f"{tmp_path}/link/../slots"
+    with slot(1, lock_dir=named, wait=False):
+        monkeypatch.setenv("PS_SLOT_DIR", named)
+        with pytest.raises(NoFreeSlot):
+            with slot(1, wait=False):
+                pass
+    assert (tmp_path / "real" / "slots" / "slot-0").exists()
+    assert not (tmp_path / "slots").exists()
+
+
+def test_an_unknown_user_is_a_folder_error(monkeypatch):
+    monkeypatch.setenv("PS_SLOT_DIR", "~no_such_user_here/slots")
+    with pytest.raises(SlotFolderError):
+        with slot(1, wait=False):
+            pass
+
+
+@pytest.mark.skipif(os.name == "nt", reason="flock")
+def test_without_waiting_a_slot_locked_for_an_instant_is_tried_again(tmp_path, monkeypatch):
+    import fcntl
+
+    fd = os.open(tmp_path / "slot-0", os.O_RDWR | os.O_CREAT, 0o600)
+    fcntl.flock(fd, fcntl.LOCK_SH)
+    monkeypatch.setattr(slots.time, "sleep", lambda _: fcntl.flock(fd, fcntl.LOCK_UN))
+    try:
+        with slot(1, lock_dir=tmp_path, wait=False) as number:
+            assert number == 0
     finally:
         os.close(fd)
