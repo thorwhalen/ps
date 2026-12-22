@@ -1,21 +1,23 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-22T07:24:06.470097Z
-commit_sha,89d80c6ee934d064a871d7bdb3b6a71c3b5181d1
-commit_message,Merge 954467ad9d13e4f497f0b7150ef04f8629febf88 into c6a646471847dbb3b8a2f5f2a354e5ec5b4c5c2a
+timestamp,2026-12-22T07:24:11.407935Z
+commit_sha,954467ad9d13e4f497f0b7150ef04f8629febf88
+commit_message,"isolated: mark a stale environment not ready before removing it
+
+For #35: a reader checks readiness without the lock."
 python_version,3.10
-metrics.umpyre_stats.num_functions,4986
-metrics.umpyre_stats.num_classes,1336
-metrics.umpyre_stats.total_lines,213640
-metrics.umpyre_stats.empty_lines,24721
-metrics.umpyre_stats.comment_lines,11346
-metrics.umpyre_stats.docs_lines,16857
-metrics.umpyre_stats.function_lines,79839
-metrics.umpyre_stats.empty_lines_ratio,0.11571334956000749
-metrics.umpyre_stats.comment_lines_ratio,0.05310803220370717
-metrics.umpyre_stats.function_lines_ratio,0.3737081070960494
-metrics.umpyre_stats.mean_lines_per_function,16.012635379061372
-metrics.umpyre_stats.files_analyzed,537
+metrics.umpyre_stats.num_functions,4684
+metrics.umpyre_stats.num_classes,1275
+metrics.umpyre_stats.total_lines,207427
+metrics.umpyre_stats.empty_lines,23684
+metrics.umpyre_stats.comment_lines,10965
+metrics.umpyre_stats.docs_lines,15962
+metrics.umpyre_stats.function_lines,75517
+metrics.umpyre_stats.empty_lines_ratio,0.11417992836033881
+metrics.umpyre_stats.comment_lines_ratio,0.052861970717409015
+metrics.umpyre_stats.function_lines_ratio,0.3640654302477498
+metrics.umpyre_stats.mean_lines_per_function,16.122331340734416
+metrics.umpyre_stats.files_analyzed,526
 metrics.umpyre_stats.pypi_version,0.1.36
 metrics.workflow_status.last_run_status,success
 metrics.workflow_status.last_success_timestamp,2026-12-22T06:20:45Z
@@ -36,4 +38,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,3.6080498695373535
+collection_duration_seconds,3.0458359718322754
