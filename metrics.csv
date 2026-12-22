@@ -1,30 +1,26 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-22T01:10:30.966394Z
-commit_sha,8b66ac2e185eeb71dbe751c99bf59dcbfa35d3ae
-commit_message,"fix(isolated): build lock survives fork and fails fast on re-entry (#43)
-
-* fix(isolated): build lock survives fork and fails fast on re-entry; Windows lock tests (#35)
-
-* fix(isolated): a forked child closes the inherited lock files; publish waits for the Windows lock tests (review)"
+timestamp,2026-12-22T05:16:41.691995Z
+commit_sha,20ad8a4c04ce030b0814570b4ba5862789ffba55
+commit_message,feat(capped): run_capped takes cwd= and env= (#42)
 python_version,3.10
 metrics.umpyre_stats.num_functions,4973
 metrics.umpyre_stats.num_classes,1335
-metrics.umpyre_stats.total_lines,213333
+metrics.umpyre_stats.total_lines,213340
 metrics.umpyre_stats.empty_lines,24677
 metrics.umpyre_stats.comment_lines,11339
-metrics.umpyre_stats.docs_lines,16809
-metrics.umpyre_stats.function_lines,79614
-metrics.umpyre_stats.empty_lines_ratio,0.1156736182400285
-metrics.umpyre_stats.comment_lines_ratio,0.05315164554944617
-metrics.umpyre_stats.function_lines_ratio,0.37319120811126266
-metrics.umpyre_stats.mean_lines_per_function,16.009249949728535
+metrics.umpyre_stats.docs_lines,16812
+metrics.umpyre_stats.function_lines,79621
+metrics.umpyre_stats.empty_lines_ratio,0.11566982281803694
+metrics.umpyre_stats.comment_lines_ratio,0.05314990156557608
+metrics.umpyre_stats.function_lines_ratio,0.37321177463204275
+metrics.umpyre_stats.mean_lines_per_function,16.01065755077418
 metrics.umpyre_stats.files_analyzed,536
-metrics.umpyre_stats.pypi_version,0.1.32
-metrics.workflow_status.last_run_status,failure
-metrics.workflow_status.last_success_timestamp,2026-12-22T01:06:44Z
+metrics.umpyre_stats.pypi_version,0.1.33
+metrics.workflow_status.last_run_status,success
+metrics.workflow_status.last_success_timestamp,2026-12-22T01:11:51Z
 metrics.workflow_status.recent_failure_count,3
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/50941806021
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/50942167022
 metrics.workflow_status.total_runs_analyzed,10
 metrics.wily.cyclomatic_avg,0.0
 metrics.wily.maintainability_index,0.0
@@ -40,4 +36,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,3.5341761112213135
+collection_duration_seconds,2.677048444747925
