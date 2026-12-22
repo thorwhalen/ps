@@ -1,44 +1,39 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-22T05:28:27.818696Z
-commit_sha,5ac045c41e3d13112b59586c9a8b26574af590f3
-commit_message,"feat(capped): queue on machine-wide slots with slots= and wait= (#42) (#45)
-
-* feat(capped): queue on machine-wide slots with slots= and wait= (#42)
-
-* fix(slots): share ps.isolated's lock primitives, no nested slot, Windows; review findings (#42)
-
-* fix(slots): the held mark names a live hold and survives a clean env; review round 2 (#42)
-
-* test(slots): skip the CLI test where no footprint can be read (#42)"
+timestamp,2026-12-22T06:12:15.034661Z
+commit_sha,3ec06422cf29d47f259dce24c4646b61bd28a0ee
+commit_message,fix(isolated): release the build lock explicitly and close the descriptor of a replaced lock file (#35)
 python_version,3.10
 metrics.umpyre_stats.num_functions,4684
 metrics.umpyre_stats.num_classes,1275
-metrics.umpyre_stats.total_lines,207414
-metrics.umpyre_stats.empty_lines,23682
-metrics.umpyre_stats.comment_lines,10962
+metrics.umpyre_stats.total_lines,207419
+metrics.umpyre_stats.empty_lines,23683
+metrics.umpyre_stats.comment_lines,10964
 metrics.umpyre_stats.docs_lines,15958
-metrics.umpyre_stats.function_lines,75503
-metrics.umpyre_stats.empty_lines_ratio,0.11417744221701524
-metrics.umpyre_stats.comment_lines_ratio,0.05285082009893257
-metrics.umpyre_stats.function_lines_ratio,0.36402075076899343
-metrics.umpyre_stats.mean_lines_per_function,16.11934244235696
+metrics.umpyre_stats.function_lines,75509
+metrics.umpyre_stats.empty_lines_ratio,0.11417951103804376
+metrics.umpyre_stats.comment_lines_ratio,0.05285918840607659
+metrics.umpyre_stats.function_lines_ratio,0.36404090271383044
+metrics.umpyre_stats.mean_lines_per_function,16.12062339880444
 metrics.umpyre_stats.files_analyzed,526
-metrics.umpyre_stats.pypi_version,0.1.34
-metrics.workflow_status.last_run_status,failure
-metrics.workflow_status.last_success_timestamp,2026-12-22T05:26:11Z
-metrics.workflow_status.recent_failure_count,3
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/50980990677
+metrics.umpyre_stats.pypi_version,0.1.35
+metrics.workflow_status.last_run_status,success
+metrics.workflow_status.last_success_timestamp,2026-12-22T05:30:12Z
+metrics.workflow_status.recent_failure_count,4
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/50981386570
 metrics.workflow_status.total_runs_analyzed,10
 metrics.wily.cyclomatic_avg,0.0
 metrics.wily.maintainability_index,0.0
 metrics.wily.total_loc,0
 metrics.wily.files_analyzed,0
-metrics.wily.error,"wily build failed: [31mFailed to setup archiver: 'Dirty repository, make sure you commit/stash files first'[0m
+metrics.wily.error,"wily report failed: Usage: wily report [OPTIONS] FILE [METRICS]...
+Try 'wily report --help' for help.
+
+Error: Invalid value for '-f' / '--format': 'json' is not one of 'CONSOLE', 'HTML'.
 "
 metrics.coverage.line_coverage,0.0
 metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,1.9421534538269043
+collection_duration_seconds,2.3768982887268066
