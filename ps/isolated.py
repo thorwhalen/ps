@@ -850,6 +850,9 @@ def _clear_env_dir(path: Path, marker: str) -> None:
             f"{path} is not empty and was not built by ps (no {marker}): "
             "delete it yourself, or choose another folder"
         )
+    # stale first: a reader checks readiness without the lock, and must not be told
+    # "ready" about a folder that is being removed
+    (path / marker).write_text(json.dumps({"digest": None}))
     shutil.rmtree(path)
 
 
@@ -883,6 +886,10 @@ def ensure_env(
     folder waits (logging that it does), then finds the environment ready, and the
     kernel drops the lock if the builder dies (a process the builder forked without
     exec would keep it). The lock is not re-entrant.
+
+    A ready environment is returned without the lock, so give each spec its own
+    folder: building another spec into this one removes it from under whoever is
+    running from it.
 
     Args:
         spec: What to install.
