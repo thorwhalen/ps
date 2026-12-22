@@ -268,6 +268,7 @@ def test_dots_after_a_link_mean_the_same_folder_however_named(tmp_path, monkeypa
     assert not (tmp_path / "slots").exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows expands any ~name")
 def test_an_unknown_user_is_a_folder_error(monkeypatch):
     monkeypatch.setenv("PS_SLOT_DIR", "~no_such_user_here/slots")
     with pytest.raises(SlotFolderError):
