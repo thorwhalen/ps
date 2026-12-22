@@ -7,8 +7,10 @@ import sys
 from typing import Optional, Sequence
 
 from ps.capped import DFLT_EVERY_S, DFLT_NICE, run_capped
+from ps.slots import NoFreeSlot
 
 _GIB = 2**30
+_TRY_AGAIN = 75  # sysexits' EX_TEMPFAIL
 _NOT_EXECUTABLE, _NOT_FOUND, _INTERRUPTED = 126, 127, 130  # the shell's own codes
 
 
@@ -21,6 +23,13 @@ def _positive_finite(text: str) -> float:
     value = float(text)
     if not (0 < value < float("inf")):
         raise argparse.ArgumentTypeError(f"a positive, finite number, not {text!r}")
+    return value
+
+
+def _positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"a positive integer, not {text!r}")
     return value
 
 
@@ -38,14 +47,26 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     capped.add_argument(
         "--every", type=float, default=DFLT_EVERY_S, help="seconds between readings"
     )
+    capped.add_argument(
+        "--slots",
+        type=_positive_int,
+        help="run in one of this many machine-wide slots (folder: $PS_SLOT_DIR)",
+    )
+    capped.add_argument(
+        "--no-wait", action="store_true", help="with --slots: fail if none is free"
+    )
     capped.add_argument("cmd", nargs=argparse.REMAINDER, help="-- then the command")
     args = parser.parse_args(argv)
     cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
     if not cmd:
         parser.error("capped needs a command after --")
     kwargs = dict(max_bytes=int(args.max_gb * _GIB), nice=args.nice, every=args.every)
+    kwargs.update(slots=args.slots, wait=not args.no_wait)
     try:
         result = run_capped(cmd, **kwargs)
+    except NoFreeSlot as e:
+        print(f"ps capped: {e}", file=sys.stderr)
+        return _TRY_AGAIN
     except FileNotFoundError as e:
         print(f"ps capped: {e}", file=sys.stderr)
         return _NOT_FOUND
