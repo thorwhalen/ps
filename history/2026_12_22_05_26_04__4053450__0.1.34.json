@@ -1,0 +1,47 @@
+{
+  "collection_duration_seconds": 2.6120452880859375,
+  "commit_message": "test(slots): skip the CLI test where no footprint can be read (#42)",
+  "commit_sha": "4053450c23da1faf611e235458537abcf2bdf780",
+  "metrics": {
+    "coverage": {
+      "branch_coverage": 0.0,
+      "error": "No coverage file found",
+      "line_coverage": 0.0,
+      "statements_covered": 0,
+      "statements_total": 0
+    },
+    "umpyre_stats": {
+      "comment_lines": 11343,
+      "comment_lines_ratio": 0.05309722085691415,
+      "docs_lines": 16853,
+      "empty_lines": 24719,
+      "empty_lines_ratio": 0.11571102903659182,
+      "files_analyzed": 537,
+      "function_lines": 79825,
+      "function_lines_ratio": 0.37366531384141516,
+      "mean_lines_per_function": 16.009827517047732,
+      "num_classes": 1336,
+      "num_functions": 4986,
+      "pypi_version": "0.1.34",
+      "total_lines": 213627
+    },
+    "wily": {
+      "cyclomatic_avg": 0.0,
+      "error": "wily build failed: \u001b[31mFailed to setup archiver: 'Dirty repository, make sure you commit/stash files first'\u001b[0m\n",
+      "files_analyzed": 0,
+      "maintainability_index": 0.0,
+      "total_loc": 0
+    },
+    "workflow_status": {
+      "last_run_status": "success",
+      "last_success_timestamp": "2026-12-22T05:20:57Z",
+      "recent_failure_count": 4,
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/50979993170",
+      "total_runs_analyzed": 10
+    }
+  },
+  "python_version": "3.10",
+  "schema_version": "1.0",
+  "timestamp": "2026-12-22T05:26:04.397433Z",
+  "workflow_status": {}
+}
