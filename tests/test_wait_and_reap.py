@@ -170,7 +170,7 @@ def test_a_child_that_exits_between_the_timeout_and_the_kill(
 def test_a_pid_now_owned_by_another_process_is_spared(tmp_path, cleanup, monkeypatch):
     child, pidfile = _start(tmp_path, "own", linger=1.0)
     readings = {}
-    real = start_time
+    real = ps.util._recorded_start_time
 
     def recycled(pid):  # real while the child runs; after, every pid is someone else's
         if child.returncode is None:
@@ -178,7 +178,7 @@ def test_a_pid_now_owned_by_another_process_is_spared(tmp_path, cleanup, monkeyp
             return readings[pid]
         return ("someone", "else")
 
-    monkeypatch.setattr(ps.util, "start_time", recycled)
+    monkeypatch.setattr(ps.util, "_recorded_start_time", recycled)
     assert wait_and_reap(child, timeout=30, interval=0.05) == 3
     worker = _worker(pidfile)
     cleanup.append(worker)
@@ -251,6 +251,19 @@ def test_start_time_still_answers_when_only_the_first_thread_has_ended():
         else:
             pytest.skip("the first thread did not end here")
         assert start_time(child.pid) is not None
+    finally:
+        child.kill()
+        child.wait()
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
+def test_a_zombie_is_still_remembered_by_the_reaper():
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        before = ps.util._recorded_start_time(child.pid)
+        child.kill()
+        os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
+        assert ps.util._recorded_start_time(child.pid) == before is not None
     finally:
         child.kill()
         child.wait()
