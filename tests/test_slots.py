@@ -11,6 +11,7 @@ import ps
 from ps import slots
 from ps.__main__ import main
 from ps.capped import run_capped
+from ps.memory import footprint
 from ps.slots import HELD_ENV, NoFreeSlot, default_slot_dir, slot
 
 posix_only = pytest.mark.skipif(os.name == "nt", reason="uid and symlinks")
@@ -149,6 +150,9 @@ def test_a_default_folder_that_is_not_private_is_refused(tmp_path, monkeypatch):
         pass
 
 
+@pytest.mark.skipif(
+    footprint(os.getpid()) is None, reason="no footprint reader on this platform"
+)
 def test_the_command_line_fails_without_waiting(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("PS_SLOT_DIR", str(tmp_path))
     args = ["capped", "--max-gb", "1000", "--slots", "1", "--no-wait", "--"]
