@@ -1052,7 +1052,8 @@ def test_a_replaced_lock_file_leaves_no_open_descriptor(tmp_path, monkeypatch):
         return fd
 
     def spy_close(fd):
-        closed.append(fd)
+        if fd in opened:
+            closed.append(fd)
         real_close(fd)
 
     monkeypatch.setattr(isolated, "_is_file_at", lambda fd, p: next(answers, True))
@@ -1062,4 +1063,3 @@ def test_a_replaced_lock_file_leaves_no_open_descriptor(tmp_path, monkeypatch):
         pass
     assert len(opened) == 2
     assert sorted(closed) == sorted(opened)
-

@@ -543,27 +543,28 @@ def _os_file_lock(path: Path, *, timeout_s: float, on_wait=None, total_s=None):
     deadline, waited = time.monotonic() + timeout_s, False
     while True:
         fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+        locked = False
         try:
-            if _try_lock(fd):
-                if _is_file_at(fd, path):
-                    break
-                # the file was replaced or removed under us: lock the new one
+            locked = _try_lock(fd)
+            if locked and _is_file_at(fd, path):
+                break
+            if locked:  # the file was replaced or removed under us: lock the new one
                 _unlock(fd)
-                os.close(fd)
-                continue
-            if not waited and on_wait is not None:
-                waited = True
-                on_wait()
-            if time.monotonic() >= deadline:
-                raise TimeoutError(
-                    f"{path} has been locked by another process for over "
-                    f"{(timeout_s if total_s is None else total_s):.0f} s"
-                )
+            else:
+                if not waited and on_wait is not None:
+                    waited = True
+                    on_wait()
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(
+                        f"{path} has been locked by another process for over "
+                        f"{(timeout_s if total_s is None else total_s):.0f} s"
+                    )
         except BaseException:
             os.close(fd)
             raise
         os.close(fd)
-        time.sleep(_LOCK_POLL_S)
+        if not locked:
+            time.sleep(_LOCK_POLL_S)
     held = [fd]
     _HELD_FILES.append(held)
     try:
