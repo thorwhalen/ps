@@ -1,6 +1,6 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-22T06:19:02.645547Z
+timestamp,2026-12-22T06:19:20.319462Z
 commit_sha,642cf0571f8b830a6aafc4d8818bc0bb6f8e1627
 commit_message,"fix(isolated): release the build lock explicitly; no descriptor leak on a replaced lock file (#46)
 
@@ -8,18 +8,18 @@ commit_message,"fix(isolated): release the build lock explicitly; no descriptor 
 
 * fix(isolated): close the lock descriptor exactly once (review)"
 python_version,3.10
-metrics.umpyre_stats.num_functions,4986
-metrics.umpyre_stats.num_classes,1336
-metrics.umpyre_stats.total_lines,213633
-metrics.umpyre_stats.empty_lines,24720
-metrics.umpyre_stats.comment_lines,11344
-metrics.umpyre_stats.docs_lines,16853
-metrics.umpyre_stats.function_lines,79832
-metrics.umpyre_stats.empty_lines_ratio,0.11571246015362795
-metrics.umpyre_stats.comment_lines_ratio,0.05310041051710176
-metrics.umpyre_stats.function_lines_ratio,0.3736875857194347
-metrics.umpyre_stats.mean_lines_per_function,16.011231448054552
-metrics.umpyre_stats.files_analyzed,537
+metrics.umpyre_stats.num_functions,4684
+metrics.umpyre_stats.num_classes,1275
+metrics.umpyre_stats.total_lines,207420
+metrics.umpyre_stats.empty_lines,23683
+metrics.umpyre_stats.comment_lines,10963
+metrics.umpyre_stats.docs_lines,15958
+metrics.umpyre_stats.function_lines,75510
+metrics.umpyre_stats.empty_lines_ratio,0.11417896056310867
+metrics.umpyre_stats.comment_lines_ratio,0.052854112428888246
+metrics.umpyre_stats.function_lines_ratio,0.3640439687590396
+metrics.umpyre_stats.mean_lines_per_function,16.120836891545686
+metrics.umpyre_stats.files_analyzed,526
 metrics.umpyre_stats.pypi_version,0.1.35
 metrics.workflow_status.last_run_status,failure
 metrics.workflow_status.last_success_timestamp,2026-12-22T06:15:35Z
@@ -40,4 +40,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,2.5029866695404053
+collection_duration_seconds,3.4840285778045654
