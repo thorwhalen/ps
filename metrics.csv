@@ -1,8 +1,8 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-22T05:25:49.548513Z
-commit_sha,b7f29cd0eb26394de941117e35a2196d258586d5
-commit_message,Merge 4053450c23da1faf611e235458537abcf2bdf780 into dc23d3104f13d44eb6b3bc447fec0f87e432fb10
+timestamp,2026-12-22T05:26:00.645074Z
+commit_sha,4053450c23da1faf611e235458537abcf2bdf780
+commit_message,test(slots): skip the CLI test where no footprint can be read (#42)
 python_version,3.10
 metrics.umpyre_stats.num_functions,4684
 metrics.umpyre_stats.num_classes,1275
@@ -33,4 +33,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,1.8877570629119873
+collection_duration_seconds,1.8928742408752441
