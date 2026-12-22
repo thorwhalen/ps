@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 2.439373254776001,
-  "commit_message": "Merge 1330c589eb67ba6f1faea7d2814059a8b51dfee2 into 0b238f17cf8c50652af26c02ecf92af7375643e3",
-  "commit_sha": "2fe672ae0aa9110a1f803213a29781e4644061e3",
+  "collection_duration_seconds": 3.154142379760742,
+  "commit_message": "fix(isolated): close the lock descriptor exactly once (review)",
+  "commit_sha": "1330c589eb67ba6f1faea7d2814059a8b51dfee2",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 10963,
-      "comment_lines_ratio": 0.052854112428888246,
-      "docs_lines": 15958,
-      "empty_lines": 23683,
-      "empty_lines_ratio": 0.11417896056310867,
-      "files_analyzed": 526,
-      "function_lines": 75510,
-      "function_lines_ratio": 0.3640439687590396,
-      "mean_lines_per_function": 16.120836891545686,
-      "num_classes": 1275,
-      "num_functions": 4684,
+      "comment_lines": 11344,
+      "comment_lines_ratio": 0.05310041051710176,
+      "docs_lines": 16853,
+      "empty_lines": 24720,
+      "empty_lines_ratio": 0.11571246015362795,
+      "files_analyzed": 537,
+      "function_lines": 79832,
+      "function_lines_ratio": 0.3736875857194347,
+      "mean_lines_per_function": 16.011231448054552,
+      "num_classes": 1336,
+      "num_functions": 4986,
       "pypi_version": "0.1.35",
-      "total_lines": 207420
+      "total_lines": 213633
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-22T06:15:21.097534Z",
+  "timestamp": "2026-12-22T06:15:26.423608Z",
   "workflow_status": {}
 }
