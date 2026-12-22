@@ -48,7 +48,7 @@ from contextlib import contextmanager, nullcontext
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 from ps.memory import footprint
-from ps.slots import _env_holding, _hold, default_slot_dir
+from ps.slots import _env_holding, _hold, _slot_folder
 from ps.util import NEW_PROCESS_GROUP, descendants, kill_process_tree
 
 __all__ = [
@@ -292,7 +292,7 @@ def run_capped(
     with held as hold, _terminating_signals_raise() as guard:
         try:
             if hold is not None:  # tell the job: a capped run inside it takes none
-                env = _env_holding(slot_dir or default_slot_dir(), env, hold[1])
+                env = _env_holding(_slot_folder(slot_dir), env, hold[1])
             process = subprocess.Popen(
                 cmd, cwd=cwd, env=env, stdout=stdout, stderr=stderr, **options
             )
