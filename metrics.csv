@@ -1,8 +1,10 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-22T19:16:52.885662Z
-commit_sha,16db9882278aa0e0d8276435a7eb63761026b959
-commit_message,Merge f91de084dda8d8b54bd3372921e427a506f73d96 into d10b239d5bb5393aa3d5931296a6de663be2ad37
+timestamp,2026-12-22T19:19:17.637712Z
+commit_sha,fafdd9493889f36fad5b4ab290f46f353c9abe11
+commit_message,"slots: review fixes to the folder path, mark checks and folder errors (#51)
+
+Fixes from an independent review of #45."
 python_version,3.10
 metrics.umpyre_stats.num_functions,4689
 metrics.umpyre_stats.num_classes,1276
@@ -17,10 +19,10 @@ metrics.umpyre_stats.function_lines_ratio,0.36391203269172456
 metrics.umpyre_stats.mean_lines_per_function,16.124120281509917
 metrics.umpyre_stats.files_analyzed,526
 metrics.umpyre_stats.pypi_version,0.1.38
-metrics.workflow_status.last_run_status,success
-metrics.workflow_status.last_success_timestamp,2026-12-22T19:13:11Z
-metrics.workflow_status.recent_failure_count,6
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51145748243
+metrics.workflow_status.last_run_status,failure
+metrics.workflow_status.last_success_timestamp,2026-12-22T19:17:00Z
+metrics.workflow_status.recent_failure_count,5
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51146942515
 metrics.workflow_status.total_runs_analyzed,10
 metrics.wily.cyclomatic_avg,0.0
 metrics.wily.maintainability_index,0.0
@@ -36,4 +38,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,3.195939540863037
+collection_duration_seconds,2.4270739555358887
