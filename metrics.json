@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 2.4773595333099365,
-  "commit_message": "Merge 954467ad9d13e4f497f0b7150ef04f8629febf88 into c6a646471847dbb3b8a2f5f2a354e5ec5b4c5c2a",
-  "commit_sha": "89d80c6ee934d064a871d7bdb3b6a71c3b5181d1",
+  "collection_duration_seconds": 2.374250650405884,
+  "commit_message": "isolated: mark a stale environment not ready before removing it\n\nFor #35: a reader checks readiness without the lock.",
+  "commit_sha": "954467ad9d13e4f497f0b7150ef04f8629febf88",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 10965,
-      "comment_lines_ratio": 0.052861970717409015,
-      "docs_lines": 15962,
-      "empty_lines": 23684,
-      "empty_lines_ratio": 0.11417992836033881,
-      "files_analyzed": 526,
-      "function_lines": 75517,
-      "function_lines_ratio": 0.3640654302477498,
-      "mean_lines_per_function": 16.122331340734416,
-      "num_classes": 1275,
-      "num_functions": 4684,
+      "comment_lines": 11346,
+      "comment_lines_ratio": 0.05310803220370717,
+      "docs_lines": 16857,
+      "empty_lines": 24721,
+      "empty_lines_ratio": 0.11571334956000749,
+      "files_analyzed": 537,
+      "function_lines": 79839,
+      "function_lines_ratio": 0.3737081070960494,
+      "mean_lines_per_function": 16.012635379061372,
+      "num_classes": 1336,
+      "num_functions": 4986,
       "pypi_version": "0.1.36",
-      "total_lines": 207427
+      "total_lines": 213640
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-22T07:23:56.325615Z",
+  "timestamp": "2026-12-22T07:24:03.169434Z",
   "workflow_status": {}
 }
