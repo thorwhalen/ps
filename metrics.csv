@@ -1,21 +1,23 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-22T19:11:25.302134Z
-commit_sha,ffb80955ae8f796f0b77f2565e62c63db149248a
-commit_message,test: Windows expands any ~name
+timestamp,2026-12-22T19:11:34.031690Z
+commit_sha,125e3e85d3f23cfa4d7e4b29c9f9e3268fb75941
+commit_message,"util: start_time answers None for a zombie on Linux (#50)
+
+Closes #49."
 python_version,3.10
-metrics.umpyre_stats.num_functions,4687
-metrics.umpyre_stats.num_classes,1276
-metrics.umpyre_stats.total_lines,207736
-metrics.umpyre_stats.empty_lines,23695
-metrics.umpyre_stats.comment_lines,11125
-metrics.umpyre_stats.docs_lines,15961
-metrics.umpyre_stats.function_lines,75587
-metrics.umpyre_stats.empty_lines_ratio,0.11406304155274001
-metrics.umpyre_stats.comment_lines_ratio,0.0535535487349328
-metrics.umpyre_stats.function_lines_ratio,0.363860861863134
-metrics.umpyre_stats.mean_lines_per_function,16.126946874333264
-metrics.umpyre_stats.files_analyzed,526
+metrics.umpyre_stats.num_functions,4988
+metrics.umpyre_stats.num_classes,1336
+metrics.umpyre_stats.total_lines,213908
+metrics.umpyre_stats.empty_lines,24727
+metrics.umpyre_stats.comment_lines,11504
+metrics.umpyre_stats.docs_lines,16853
+metrics.umpyre_stats.function_lines,79880
+metrics.umpyre_stats.empty_lines_ratio,0.11559642463114984
+metrics.umpyre_stats.comment_lines_ratio,0.05378012977541747
+metrics.umpyre_stats.function_lines_ratio,0.3734315687117826
+metrics.umpyre_stats.mean_lines_per_function,16.014434643143545
+metrics.umpyre_stats.files_analyzed,537
 metrics.umpyre_stats.pypi_version,0.1.37
 metrics.workflow_status.last_run_status,failure
 metrics.workflow_status.last_success_timestamp,2026-12-22T19:07:30Z
@@ -36,4 +38,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,3.07804274559021
+collection_duration_seconds,2.268303632736206
