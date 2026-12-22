@@ -222,6 +222,7 @@ def test_a_relative_environment_folder_is_refused(monkeypatch):
             pass
 
 
+@pytest.mark.skipif(os.name == "nt", reason="capped runs need a memory reader")
 def test_a_folder_that_is_a_file_has_its_own_error_and_exit_code(tmp_path, monkeypatch):
     plain = tmp_path / "plain"
     plain.write_text("")
