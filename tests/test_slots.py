@@ -155,3 +155,37 @@ def test_the_command_line_fails_without_waiting(tmp_path, monkeypatch, capsys):
     with slot(1):
         assert main([*args, sys.executable, "-c", "pass"]) == 75
     assert "slots" in capsys.readouterr().err
+
+
+def test_a_clean_env_between_two_capped_runs_keeps_the_mark(tmp_path):
+    run = (
+        "import os, sys; from ps.capped import run_capped\n"
+        "depth, folder = int(sys.argv[1]), sys.argv[2]\n"
+        "if depth:\n"
+        "    clean = {k: v for k, v in os.environ.items() if k != 'PS_SLOTS_HELD'}\n"
+        "    sys.exit(run_capped([sys.executable, '-c', os.environ['RUN'], str(depth - 1), folder],"
+        " max_bytes=2**40, slots=1, slot_dir=folder, wait=False, env=clean,"
+        " report=None, measure=lambda pid: 1))"
+    )
+    done = run_capped(
+        [sys.executable, "-c", run, "2", str(tmp_path)],
+        slots=1,
+        slot_dir=tmp_path,
+        env={**os.environ, "PYTHONPATH": ROOT, "RUN": run},
+        **QUIET,
+    )
+    assert done == 0
+
+
+def test_a_mark_that_outlived_its_slot_counts_for_nothing(tmp_path, monkeypatch):
+    with slots._hold(1, lock_dir=tmp_path) as (number, mark):
+        env = slots._env_holding(tmp_path, None, mark)
+    monkeypatch.setenv(HELD_ENV, env[HELD_ENV])
+    with slot(1, lock_dir=tmp_path, wait=False) as number:
+        assert number == 0  # a slot of its own, not the dead mark
+        with pytest.raises(NoFreeSlot):  # and the next holder's is not the old one
+            with slot(1, lock_dir=tmp_path, wait=False):
+                pass
+    monkeypatch.setenv(HELD_ENV, "not json")
+    with slot(1, lock_dir=tmp_path, wait=False) as number:
+        assert number == 0

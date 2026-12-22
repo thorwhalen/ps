@@ -22,9 +22,11 @@ would deadlock once every slot was held by such a parent.
 
 from __future__ import annotations
 
+import json
 import math
 import numbers
 import os
+import secrets
 import sys
 import tempfile
 import time
@@ -38,7 +40,7 @@ __all__ = ["slot", "NoFreeSlot", "default_slot_dir"]
 
 #: Environment variable naming the lock folder.
 SLOT_DIR_ENV = "PS_SLOT_DIR"
-#: Lock folders (``os.pathsep`` separated) in which an ancestor holds a slot.
+#: JSON ``{folder: [number, token]}``: the slots held by a job's ancestors.
 HELD_ENV = "PS_SLOTS_HELD"
 #: Seconds between two tries while waiting for a slot.
 DFLT_POLL_S = 2.0
@@ -109,16 +111,104 @@ def _release(held: list) -> None:
         os.close(fd)
 
 
-def _env_holding(folder: Path, env) -> dict:
-    """``env`` (None: this process's) saying that a slot of ``folder`` is held."""
+def _write_token(fd: int, token: str) -> None:
+    # after byte 0, which is the one msvcrt locks
+    os.lseek(fd, 1, os.SEEK_SET)
+    os.write(fd, token.encode())
+    os.lseek(fd, 0, os.SEEK_SET)
+
+
+def _still_held(path: Path, token: str) -> bool:
+    """Whether the slot file ``path`` is locked and was last taken with ``token``."""
+    try:
+        fd = os.open(path, os.O_RDWR | getattr(os, "O_NOFOLLOW", 0))
+    except OSError:
+        return False
+    try:
+        if _try_lock(fd):
+            _unlock(fd)
+            return False
+        os.lseek(fd, 1, os.SEEK_SET)
+        return os.read(fd, len(token)) == token.encode()
+    finally:
+        os.close(fd)
+
+
+def _marks(env) -> dict:
+    """``{folder: [number, token]}`` of the slots ``env`` says its ancestors hold."""
+    try:
+        marks = json.loads(env.get(HELD_ENV) or "{}")
+    except ValueError:
+        return {}
+    return marks if isinstance(marks, dict) else {}
+
+
+def _env_holding(folder: Path, env, mark: list) -> dict:
+    """``env`` (None: this process's) saying which slot of ``folder`` is held for it.
+
+    What this process was told stays told, even in an ``env`` built from scratch.
+    """
     env = dict(os.environ if env is None else env)
-    others = env.get(HELD_ENV, "")
-    env[HELD_ENV] = os.pathsep.join(filter(None, [others, os.path.realpath(folder)]))
+    marks = {**_marks(os.environ), **_marks(env), os.path.realpath(folder): mark}
+    env[HELD_ENV] = json.dumps(marks)
     return env
 
 
-def _held_by_an_ancestor(folder: Path) -> bool:
-    return os.path.realpath(folder) in os.environ.get(HELD_ENV, "").split(os.pathsep)
+def _inherited(folder: Path) -> Optional[list]:
+    """The mark of a slot of ``folder`` an ancestor still holds, else None.
+
+    A mark outlives its slot in whatever escaped the job (a daemon): it counts only
+    while that very hold lasts.
+    """
+    mark = _marks(os.environ).get(os.path.realpath(folder))
+    try:
+        number, token = mark
+        if _still_held(folder / f"slot-{int(number)}", str(token)):
+            return mark
+    except (TypeError, ValueError):
+        pass
+    return None
+
+
+@contextmanager
+def _hold(
+    n: int,
+    *,
+    wait: bool = True,
+    lock_dir: Any = None,
+    every: float = DFLT_POLL_S,
+    report: Optional[Callable[[str], Any]] = _log_to_stderr,
+) -> Iterator[tuple]:
+    """:func:`slot`, yielding ``(number or None, mark)``: the mark names the hold."""
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError(f"the number of slots is a positive integer, not {n!r}")
+    if not (isinstance(every, numbers.Real) and every > 0 and math.isfinite(every)):
+        raise ValueError(f"every is a positive number of seconds, not {every!r}")
+    folder = _lock_folder(lock_dir)
+    mark = _inherited(folder)
+    if mark is not None:
+        yield None, mark
+        return
+    announced = False
+    while True:
+        folder = _lock_folder(lock_dir)  # again: it may have been removed
+        for i in reversed(range(n)):
+            held = _try_hold(folder / f"slot-{i}")
+            if held is None:
+                continue
+            try:
+                token = secrets.token_hex(16)
+                _write_token(held[0], token)
+                yield i, [i, token]
+            finally:
+                _release(held)
+            return
+        if not wait:
+            raise NoFreeSlot(f"all {n} slots of {folder} are taken")
+        if not announced and report is not None:
+            report(f"ps: waiting for one of {n} slots in {folder} ...")
+            announced = True
+        time.sleep(every)
 
 
 @contextmanager
@@ -133,7 +223,8 @@ def slot(
     """Hold one of ``n`` machine-wide slots for the block; yield its number.
 
     Inside a job that already runs in a slot of this folder, yield ``None`` and take
-    none. Not re-entrant otherwise: a block that asks again for the only slot it
+    none, *whatever* ``n`` asks: for a stricter limit inside a job, name another
+    folder. Not re-entrant otherwise: a block that asks again for the only slot it
     holds waits for itself.
 
     Args:
@@ -143,29 +234,7 @@ def slot(
         every: Seconds between tries while waiting.
         report: Receives one line if it has to wait; ``None`` is silent.
     """
-    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
-        raise ValueError(f"the number of slots is a positive integer, not {n!r}")
-    if not (isinstance(every, numbers.Real) and every > 0 and math.isfinite(every)):
-        raise ValueError(f"every is a positive number of seconds, not {every!r}")
-    folder = _lock_folder(lock_dir)
-    if _held_by_an_ancestor(folder):
-        yield None
-        return
-    announced = False
-    while True:
-        folder = _lock_folder(lock_dir)  # again: it may have been removed
-        for i in reversed(range(n)):
-            held = _try_hold(folder / f"slot-{i}")
-            if held is None:
-                continue
-            try:
-                yield i
-            finally:
-                _release(held)
-            return
-        if not wait:
-            raise NoFreeSlot(f"all {n} slots of {folder} are taken")
-        if not announced and report is not None:
-            report(f"ps: waiting for one of {n} slots in {folder} ...")
-            announced = True
-        time.sleep(every)
+    with _hold(
+        n, wait=wait, lock_dir=lock_dir, every=every, report=report
+    ) as (number, _):
+        yield number

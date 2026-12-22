@@ -48,7 +48,7 @@ from contextlib import contextmanager, nullcontext
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 from ps.memory import footprint
-from ps.slots import _env_holding, default_slot_dir, slot
+from ps.slots import _env_holding, _hold, default_slot_dir
 from ps.util import NEW_PROCESS_GROUP, descendants, kill_process_tree
 
 __all__ = [
@@ -255,13 +255,15 @@ def run_capped(
             shared by all who name the same ``slot_dir``; ``None``: no limit. The slot
             is this process's: killed with SIGKILL, it frees the slot while the job
             runs on. The command's environment says so (``$PS_SLOTS_HELD``), so a
-            capped run inside it takes no second slot of that folder.
+            capped run inside it takes no second slot of that folder, whatever its
+            own ``slots``.
         wait: With ``slots``, queue for one; ``False`` raises
             :class:`ps.slots.NoFreeSlot`.
         slot_dir: The slots' lock folder (default: :func:`ps.slots.default_slot_dir`).
         every: Seconds between readings (see the module note on sampling).
         stdout, stderr: As ``subprocess.Popen``, except ``PIPE`` (nothing would read it).
-        report: Receives the exit line (default: stderr).
+        report: Receives the exit line, and one while waiting for a slot (default:
+            stderr).
         measure: ``pid -> bytes`` of the tree (seam; default :func:`tree_footprint`).
         kill: ``process -> None`` that kills the tree (seam).
 
@@ -280,17 +282,17 @@ def run_capped(
     held = (
         nullcontext()
         if slots is None
-        else slot(slots, wait=wait, lock_dir=slot_dir, report=report)
+        else _hold(slots, wait=wait, lock_dir=slot_dir, report=report)
     )
     options: dict = dict(NEW_PROCESS_GROUP)
     if os.name == "nt" and nice:
         options["creationflags"] = subprocess.BELOW_NORMAL_PRIORITY_CLASS
     peak, over = 0, False
     process = None
-    with held as number, _terminating_signals_raise() as guard:
+    with held as hold, _terminating_signals_raise() as guard:
         try:
-            if number is not None:  # tell the job: a capped run inside it takes none
-                env = _env_holding(slot_dir or default_slot_dir(), env)
+            if hold is not None:  # tell the job: a capped run inside it takes none
+                env = _env_holding(slot_dir or default_slot_dir(), env, hold[1])
             process = subprocess.Popen(
                 cmd, cwd=cwd, env=env, stdout=stdout, stderr=stderr, **options
             )

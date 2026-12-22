@@ -238,4 +238,4 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
-      - run: uv run --no-project --with pytest --with-editable . python -m pytest tests/test_file_lock.py -o addopts= --noconftest -q
+      - run: uv run --no-project --with pytest --with-editable . python -m pytest tests/test_file_lock.py tests/test_slots.py -o addopts= --noconftest -q
