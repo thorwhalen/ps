@@ -426,7 +426,12 @@ def _unlock(fd: int) -> None:
 
         os.lseek(fd, 0, os.SEEK_SET)
         msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-    # POSIX: closing the file drops the lock
+    else:
+        import fcntl
+
+        # Explicit, not left to close(): a child forked at an unlucky moment shares
+        # this open file, and its copy would keep the lock held after we close ours.
+        fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 def _is_file_at(fd: int, path: Path) -> bool:
@@ -542,9 +547,9 @@ def _os_file_lock(path: Path, *, timeout_s: float, on_wait=None, total_s=None):
             if _try_lock(fd):
                 if _is_file_at(fd, path):
                     break
-                _unlock(
-                    fd
-                )  # the file was replaced or removed under us: lock the new one
+                # the file was replaced or removed under us: lock the new one
+                _unlock(fd)
+                os.close(fd)
                 continue
             if not waited and on_wait is not None:
                 waited = True
