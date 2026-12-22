@@ -850,6 +850,17 @@ def _clear_env_dir(path: Path, marker: str) -> None:
             f"{path} is not empty and was not built by ps (no {marker}): "
             "delete it yourself, or choose another folder"
         )
+    if path.is_symlink():  # rmtree refuses one; fail before touching what it points to
+        raise RuntimeError(
+            f"{path} is a symbolic link: not replacing it (delete it yourself)"
+        )
+    # stale first: a reader checks readiness without the lock, and a check that starts
+    # now must not say "ready" about a folder being removed. Replaced, not written in
+    # place: the marker may be read-only, or linked to another environment's
+    fd, stale = tempfile.mkstemp(dir=path, prefix=f"{marker}.")
+    with os.fdopen(fd, "w") as f:
+        json.dump({"digest": None}, f)
+    os.replace(stale, path / marker)
     shutil.rmtree(path)
 
 
@@ -883,6 +894,10 @@ def ensure_env(
     folder waits (logging that it does), then finds the environment ready, and the
     kernel drops the lock if the builder dies (a process the builder forked without
     exec would keep it). The lock is not re-entrant.
+
+    A ready environment is returned without the lock, so give each spec its own
+    folder: building another spec into this one removes it from under whoever is
+    running from it.
 
     Args:
         spec: What to install.
