@@ -441,11 +441,21 @@ def _is_file_at(fd: int, path: Path) -> bool:
 _THREAD_LOCKS: dict = {}
 _THREAD_LOCKS_GUARD = threading.Lock()
 _HELD = threading.local()  # the lock paths this thread holds
+_HELD_FILES: list = []  # one [fd] box per OS lock held by this process
 
 
 def _reset_thread_locks() -> None:
     """In a forked child: the parent's other threads are gone, so are their holds."""
     global _THREAD_LOCKS_GUARD, _HELD
+    # The child shares the parent's open lock files: keeping them would keep the
+    # locks held after the parent lets go. Closing them here unlocks nothing.
+    for held in _HELD_FILES:
+        try:
+            os.close(held[0])
+        except OSError:
+            pass
+        held[0] = None  # the inherited ``with`` must not close a reused number
+    _HELD_FILES.clear()
     _THREAD_LOCKS.clear()
     _THREAD_LOCKS_GUARD = threading.Lock()
     _HELD = threading.local()
@@ -461,13 +471,17 @@ def _thread_lock(path: Path, *, timeout_s: float, on_wait=None):
 
     Where ``flock`` is emulated with per-process ``fcntl`` locks (Linux NFS), two
     threads of one process would both get the OS lock; this one keeps them apart.
-    Not re-entrant: a thread asking for a lock it holds raises ``RuntimeError``
+    Paths are compared by ``realpath``, so two spellings that differ only in case on a
+    case-insensitive filesystem are not recognised as one. Not re-entrant: a thread asking for a lock it holds raises ``RuntimeError``
     at once rather than waiting out its timeout.
     """
     key = os.path.realpath(path)
     held = _HELD.__dict__.setdefault("keys", set())
     if key in held:
-        raise RuntimeError(f"{path} is already locked by this thread (not re-entrant)")
+        raise RuntimeError(
+            f"{path} is already locked by this thread (not re-entrant; asyncio tasks "
+            "and greenlets of one thread count as that thread)"
+        )
     with _THREAD_LOCKS_GUARD:
         lock = _THREAD_LOCKS.setdefault(key, threading.Lock())
     if not lock.acquire(blocking=False):
@@ -545,13 +559,17 @@ def _os_file_lock(path: Path, *, timeout_s: float, on_wait=None, total_s=None):
             raise
         os.close(fd)
         time.sleep(_LOCK_POLL_S)
+    held = [fd]
+    _HELD_FILES.append(held)
     try:
         yield
     finally:
-        try:
-            _unlock(fd)
-        finally:
-            os.close(fd)
+        if held[0] is not None:  # None: a forked child, which already closed it
+            _HELD_FILES.remove(held)
+            try:
+                _unlock(fd)
+            finally:
+                os.close(fd)
 
 
 def ensure_git_source(

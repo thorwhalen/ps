@@ -58,12 +58,13 @@ def test_asking_again_from_the_holding_thread_fails_at_once(tmp_path):
 
 
 @pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork")
-def test_a_forked_child_does_not_inherit_a_threads_hold(tmp_path):
+def test_a_forked_child_can_take_the_lock_once_the_parent_lets_go(tmp_path):
+    """The child inherits neither the thread's hold nor the open lock file."""
     path = tmp_path / "x.lock"
     entered, release = threading.Event(), threading.Event()
 
     def hold():
-        with _file_lock(tmp_path / "other.lock", timeout_s=5):
+        with _file_lock(path, timeout_s=5):
             entered.set()
             release.wait()
 
@@ -71,18 +72,22 @@ def test_a_forked_child_does_not_inherit_a_threads_hold(tmp_path):
     thread.start()
     try:
         assert entered.wait(5)
-        with _file_lock(path, timeout_s=1):
-            pid = os.fork()
-            if pid == 0:  # the child: the OS lock is shared, the thread lock is not
-                status = 1
-                try:
-                    from ps import isolated
-
-                    assert isolated._THREAD_LOCKS == {}
+        read, write = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            status = 1
+            try:
+                os.read(read, 1)  # until the parent has released
+                with _file_lock(path, timeout_s=2):
                     status = 0
-                finally:
-                    os._exit(status)
+            finally:
+                os._exit(status)
+        release.set()
+        thread.join()
+        os.write(write, b"x")
         assert os.waitpid(pid, 0)[1] == 0
+        os.close(read)
+        os.close(write)
     finally:
         release.set()
         thread.join()
