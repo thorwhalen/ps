@@ -1,10 +1,13 @@
 """Tests for ps.util.wait_and_reap: what a process started is killed however the process
 ends (on its own, by a crash, on timeout), and a recycled pid is never mistaken for it."""
 
+import ctypes
 import os
+import signal
 import subprocess
 import sys
 import time
+from contextlib import suppress
 
 import pytest
 
@@ -267,3 +270,44 @@ def test_a_zombie_is_still_remembered_by_the_reaper():
     finally:
         child.kill()
         child.wait()
+
+
+_PR_SET_CHILD_SUBREAPER = 36  # linux/prctl.h
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
+def test_the_group_of_an_uncollected_worker_is_still_killed(tmp_path, monkeypatch):
+    pidfile, memberfile = tmp_path / "worker", tmp_path / "member"
+    worker = (
+        "import subprocess, sys, time; "
+        "m = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+        "open(sys.argv[1], 'w').write(str(m.pid)); time.sleep(0.6)"
+    )
+    parent = (
+        "import os, subprocess, sys, time; "
+        "w = subprocess.Popen([sys.executable, '-c', sys.argv[1], sys.argv[3]], "
+        "start_new_session=True); "
+        "open(sys.argv[2], 'w').write(str(w.pid)); time.sleep(1.5); "
+        "os._exit(0)"  # never collects: a normal exit would, as Popen is torn down
+    )
+    child = subprocess.Popen(
+        [sys.executable, "-c", parent, worker, str(pidfile), str(memberfile)]
+    )
+    real = ps.util.descendants
+
+    def only_the_worker(pid=None):  # the group member is never seen on its own
+        return [p for p in real(pid) if pidfile.exists() and str(p) == pidfile.read_text()]
+
+    monkeypatch.setattr(ps.util, "descendants", only_the_worker)
+    # adopt orphans, so the worker stays a zombie instead of being collected by init
+    prctl = ctypes.CDLL(None).prctl
+    assert prctl(_PR_SET_CHILD_SUBREAPER, 1) == 0
+    try:
+        wait_and_reap(child, timeout=30, interval=0.05)
+        assert _gone_soon(int(memberfile.read_text()))
+    finally:
+        prctl(_PR_SET_CHILD_SUBREAPER, 0)
+        for pid in (pidfile, memberfile):  # collect what was adopted
+            with suppress(OSError, ValueError):
+                os.kill(int(pid.read_text()), signal.SIGKILL)
+                os.waitpid(int(pid.read_text()), 0)
