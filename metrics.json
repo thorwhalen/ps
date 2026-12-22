@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 2.374250650405884,
-  "commit_message": "isolated: mark a stale environment not ready before removing it\n\nFor #35: a reader checks readiness without the lock.",
-  "commit_sha": "954467ad9d13e4f497f0b7150ef04f8629febf88",
+  "collection_duration_seconds": 3.6080498695373535,
+  "commit_message": "Merge 954467ad9d13e4f497f0b7150ef04f8629febf88 into c6a646471847dbb3b8a2f5f2a354e5ec5b4c5c2a",
+  "commit_sha": "89d80c6ee934d064a871d7bdb3b6a71c3b5181d1",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-22T07:24:03.169434Z",
+  "timestamp": "2026-12-22T07:24:06.470097Z",
   "workflow_status": {}
 }
