@@ -275,8 +275,9 @@ def start_time(pid: int):
     Two readings are equal only for the same process, so a pid that now belongs to a
     later process can be told apart from the one first seen under it. Starts no
     process: ``proc_pidinfo`` on macOS, ``/proc/<pid>/stat`` on Linux,
-    ``GetProcessTimes`` on Windows; ``None`` for a process that is gone, and always
-    ``None`` elsewhere.
+    ``GetProcessTimes`` on Windows; ``None`` for a process that is gone (on Linux that
+    includes a zombie: ended, but not yet collected by its parent), and always ``None``
+    elsewhere.
 
     >>> import os, sys
     >>> mine = start_time(os.getpid())
@@ -287,16 +288,38 @@ def start_time(pid: int):
     """
     import sys
 
+    if not sys.platform.startswith("linux"):
+        return _recorded_start_time(pid)
+    fields = _linux_stat(pid)
+    if len(fields) <= 19:
+        return None
+    # fields[0] is the state, fields[17] the number of threads: a process whose first
+    # thread has ended also reads "Z", but its other threads still run
+    if fields[0] in ("Z", "X") and int(fields[17]) <= 1:
+        return None
+    return fields[19]  # field 22: starttime, in ticks
+
+
+def _linux_stat(pid: int) -> list:
+    """``/proc/<pid>/stat`` from the state field on, or ``[]`` when unreadable."""
+    try:
+        with open(f"/proc/{int(pid)}/stat") as f:
+            stat = f.read()
+    except OSError:
+        return []
+    return stat[stat.rfind(")") + 2 :].split()
+
+
+def _recorded_start_time(pid: int):
+    """:func:`start_time`, but still answering for a zombie: an ended process whose
+    process group may hold others, which :func:`wait_and_reap` has to find."""
+    import sys
+
     if os.name == "nt":
         return _windows_start_time(pid)
     if sys.platform.startswith("linux"):
-        try:
-            with open(f"/proc/{int(pid)}/stat") as f:
-                stat = f.read()
-        except OSError:
-            return None
-        fields = stat[stat.rfind(")") + 2 :].split()
-        return fields[19] if len(fields) > 19 else None  # field 22: starttime, in ticks
+        fields = _linux_stat(pid)
+        return fields[19] if len(fields) > 19 else None
     if sys.platform == "darwin":
         return _darwin_start_time(pid)
     return None
@@ -540,7 +563,7 @@ def wait_and_reap(process, *, timeout=None, interval=0.25):
         while process.returncode is None:  # once reaped, its pid may be someone else's
             try:
                 for pid in descendants(process.pid):
-                    started = start_time(pid)
+                    started = _recorded_start_time(pid)
                     if started is not None:
                         seen.add((pid, started))
             except Exception:  # noqa: BLE001 - a missed reading must not break the wait
@@ -554,7 +577,7 @@ def wait_and_reap(process, *, timeout=None, interval=0.25):
     def reap():
         stop.set()
         watcher.join()
-        survivors = [(pid, t) for pid, t in seen if start_time(pid) == t]
+        survivors = [(pid, t) for pid, t in seen if _recorded_start_time(pid) == t]
         if survivors:
             _kill_survivors(survivors)
         kill_process_tree(process)  # orphans in its group; ``process`` if still alive

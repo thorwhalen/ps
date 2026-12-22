@@ -1,10 +1,13 @@
 """Tests for ps.util.wait_and_reap: what a process started is killed however the process
 ends (on its own, by a crash, on timeout), and a recycled pid is never mistaken for it."""
 
+import ctypes
 import os
+import signal
 import subprocess
 import sys
 import time
+from contextlib import suppress
 
 import pytest
 
@@ -170,7 +173,7 @@ def test_a_child_that_exits_between_the_timeout_and_the_kill(
 def test_a_pid_now_owned_by_another_process_is_spared(tmp_path, cleanup, monkeypatch):
     child, pidfile = _start(tmp_path, "own", linger=1.0)
     readings = {}
-    real = start_time
+    real = ps.util._recorded_start_time
 
     def recycled(pid):  # real while the child runs; after, every pid is someone else's
         if child.returncode is None:
@@ -178,7 +181,7 @@ def test_a_pid_now_owned_by_another_process_is_spared(tmp_path, cleanup, monkeyp
             return readings[pid]
         return ("someone", "else")
 
-    monkeypatch.setattr(ps.util, "start_time", recycled)
+    monkeypatch.setattr(ps.util, "_recorded_start_time", recycled)
     assert wait_and_reap(child, timeout=30, interval=0.05) == 3
     worker = _worker(pidfile)
     cleanup.append(worker)
@@ -218,3 +221,93 @@ def test_start_time_tells_two_processes_apart():
     finally:
         a.kill(), b.kill(), a.wait(), b.wait()
     assert start_time(a.pid) is None
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
+def test_start_time_answers_none_for_a_zombie_only():
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        assert start_time(child.pid) is not None
+        child.kill()
+        os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)  # ended, not collected
+        assert start_time(child.pid) is None
+    finally:
+        child.kill()
+        child.wait()
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
+def test_start_time_still_answers_when_only_the_first_thread_has_ended():
+    code = (
+        "import ctypes, threading, time; "
+        "threading.Thread(target=time.sleep, args=(30,)).start(); "
+        "ctypes.CDLL(None).pthread_exit(None)"
+    )
+    child = subprocess.Popen([sys.executable, "-c", code])
+    try:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            with open(f"/proc/{child.pid}/stat") as f:
+                if f.read().rsplit(")", 1)[1].split()[0] == "Z":
+                    break
+            time.sleep(0.02)
+        else:
+            pytest.skip("the first thread did not end here")
+        assert start_time(child.pid) is not None
+    finally:
+        child.kill()
+        child.wait()
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
+def test_a_zombie_is_still_remembered_by_the_reaper():
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        before = ps.util._recorded_start_time(child.pid)
+        child.kill()
+        os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
+        assert ps.util._recorded_start_time(child.pid) == before is not None
+    finally:
+        child.kill()
+        child.wait()
+
+
+_PR_SET_CHILD_SUBREAPER = 36  # linux/prctl.h
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
+def test_the_group_of_an_uncollected_worker_is_still_killed(tmp_path, monkeypatch):
+    pidfile, memberfile = tmp_path / "worker", tmp_path / "member"
+    worker = (
+        "import subprocess, sys, time; "
+        "m = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+        "open(sys.argv[1], 'w').write(str(m.pid)); time.sleep(0.6)"
+    )
+    parent = (
+        "import os, subprocess, sys, time; "
+        "w = subprocess.Popen([sys.executable, '-c', sys.argv[1], sys.argv[3]], "
+        "start_new_session=True); "
+        "open(sys.argv[2], 'w').write(str(w.pid)); time.sleep(1.5); "
+        "os._exit(0)"  # never collects: a normal exit would, as Popen is torn down
+    )
+    child = subprocess.Popen(
+        [sys.executable, "-c", parent, worker, str(pidfile), str(memberfile)]
+    )
+    real = ps.util.descendants
+
+    def only_the_worker(pid=None):  # the group member is never seen on its own
+        return [p for p in real(pid) if pidfile.exists() and str(p) == pidfile.read_text()]
+
+    monkeypatch.setattr(ps.util, "descendants", only_the_worker)
+    # adopt orphans, so the worker stays a zombie instead of being collected by init
+    prctl = ctypes.CDLL(None).prctl
+    assert prctl(_PR_SET_CHILD_SUBREAPER, 1) == 0
+    try:
+        wait_and_reap(child, timeout=30, interval=0.05)
+        assert _gone_soon(int(memberfile.read_text()))
+    finally:
+        prctl(_PR_SET_CHILD_SUBREAPER, 0)
+        for pid in (pidfile, memberfile):  # collect what was adopted
+            with suppress(OSError, ValueError):
+                os.kill(int(pid.read_text()), signal.SIGKILL)
+                os.waitpid(int(pid.read_text()), 0)
