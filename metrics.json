@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 2.4917612075805664,
-  "commit_message": "review fixes: keep '..' through links, name an unknown user's folder error, make two tests able to fail",
-  "commit_sha": "11e97ef4194a2d06577f361998969478d586c9c9",
+  "collection_duration_seconds": 2.696561098098755,
+  "commit_message": "test: Windows expands any ~name",
+  "commit_sha": "ffb80955ae8f796f0b77f2565e62c63db149248a",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 11125,
-      "comment_lines_ratio": 0.0535535487349328,
-      "docs_lines": 15961,
-      "empty_lines": 23695,
-      "empty_lines_ratio": 0.11406304155274001,
-      "files_analyzed": 526,
-      "function_lines": 75587,
-      "function_lines_ratio": 0.363860861863134,
-      "mean_lines_per_function": 16.126946874333264,
-      "num_classes": 1276,
-      "num_functions": 4687,
+      "comment_lines": 11506,
+      "comment_lines_ratio": 0.05377917167175355,
+      "docs_lines": 16856,
+      "empty_lines": 24732,
+      "empty_lines_ratio": 0.11559764242880313,
+      "files_analyzed": 537,
+      "function_lines": 79909,
+      "function_lines_ratio": 0.37349555267844203,
+      "mean_lines_per_function": 16.017037482461415,
+      "num_classes": 1337,
+      "num_functions": 4989,
       "pypi_version": "0.1.37",
-      "total_lines": 207736
+      "total_lines": 213949
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -34,14 +34,14 @@
     },
     "workflow_status": {
       "last_run_status": "failure",
-      "last_success_timestamp": "2026-12-22T18:55:16Z",
-      "recent_failure_count": 4,
-      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51141669122",
+      "last_success_timestamp": "2026-12-22T19:07:30Z",
+      "recent_failure_count": 5,
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51145245650",
       "total_runs_analyzed": 10
     }
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-22T19:07:30.710425Z",
+  "timestamp": "2026-12-22T19:11:23.592812Z",
   "workflow_status": {}
 }
