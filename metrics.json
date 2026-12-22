@@ -1,5 +1,5 @@
 {
-  "collection_duration_seconds": 2.75040864944458,
+  "collection_duration_seconds": 2.5107109546661377,
   "commit_message": "util: start_time answers None for a zombie on Linux (#49)",
   "commit_sha": "c46f081e3b568438be8dca4ea7277f292c2b6128",
   "metrics": {
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 11123,
-      "comment_lines_ratio": 0.053558616903972,
-      "docs_lines": 15955,
-      "empty_lines": 23685,
-      "empty_lines_ratio": 0.11404619629331805,
-      "files_analyzed": 526,
-      "function_lines": 75546,
-      "function_lines_ratio": 0.36376330779712923,
-      "mean_lines_per_function": 16.128522630230574,
-      "num_classes": 1275,
-      "num_functions": 4684,
+      "comment_lines": 11504,
+      "comment_lines_ratio": 0.05378415274998597,
+      "docs_lines": 16850,
+      "empty_lines": 24722,
+      "empty_lines_ratio": 0.11558169543507939,
+      "files_analyzed": 537,
+      "function_lines": 79868,
+      "function_lines_ratio": 0.3734033998466516,
+      "mean_lines_per_function": 16.01845166466105,
+      "num_classes": 1336,
+      "num_functions": 4986,
       "pypi_version": "0.1.37",
-      "total_lines": 207679
+      "total_lines": 213892
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-22T18:44:48.991024Z",
+  "timestamp": "2026-12-22T18:44:58.706796Z",
   "workflow_status": {}
 }
