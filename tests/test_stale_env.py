@@ -1,6 +1,9 @@
 """A stale environment stops reading as ready before any of it is removed."""
 
+import os
 import shutil
+
+import pytest
 
 from ps.isolated import (
     EnvSpec,
@@ -28,3 +31,18 @@ def test_a_folder_being_cleared_is_not_ready(tmp_path, monkeypatch):
     )
     _clear_env_dir(path, "m.json")
     assert seen == [False]
+
+
+@pytest.mark.skipif(not hasattr(os, "getuid"), reason="needs POSIX symlinks")
+def test_a_linked_folder_is_refused_and_stays_ready(tmp_path):
+    spec = EnvSpec(name="e", requirements=())
+    real = tmp_path / "real"
+    python = venv_python(real)
+    python.parent.mkdir(parents=True)
+    python.touch()
+    _write_marker(real, "m.json", spec, spec.digest())
+    link = tmp_path / "env"
+    link.symlink_to(real)
+    with pytest.raises(RuntimeError, match="symbolic link"):
+        _clear_env_dir(link, "m.json")
+    assert is_env_ready(spec, link, marker="m.json")

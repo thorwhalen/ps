@@ -850,9 +850,17 @@ def _clear_env_dir(path: Path, marker: str) -> None:
             f"{path} is not empty and was not built by ps (no {marker}): "
             "delete it yourself, or choose another folder"
         )
-    # stale first: a reader checks readiness without the lock, and must not be told
-    # "ready" about a folder that is being removed
-    (path / marker).write_text(json.dumps({"digest": None}))
+    if path.is_symlink():  # rmtree refuses one; fail before touching what it points to
+        raise RuntimeError(
+            f"{path} is a symbolic link: not replacing it (delete it yourself)"
+        )
+    # stale first: a reader checks readiness without the lock, and a check that starts
+    # now must not say "ready" about a folder being removed. Replaced, not written in
+    # place: the marker may be read-only, or linked to another environment's
+    fd, stale = tempfile.mkstemp(dir=path, prefix=f"{marker}.")
+    with os.fdopen(fd, "w") as f:
+        json.dump({"digest": None}, f)
+    os.replace(stale, path / marker)
     shutil.rmtree(path)
 
 
