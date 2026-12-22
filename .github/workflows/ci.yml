@@ -154,7 +154,7 @@ jobs:
     permissions:
       contents: write
     if: "!contains(github.event.head_commit.message, '[skip ci]') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')"
-    needs: [setup, validation]
+    needs: [setup, validation, windows-lock]
     runs-on: ubuntu-latest
 
     steps:
@@ -228,3 +228,14 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           ignore: "tests/,scrap/,examples/"
+
+  # The msvcrt branch of ps's build lock (ps#35). The "Windows Tests" job above is
+  # continue-on-error; a failure of these lock tests fails the run and the publish.
+  windows-lock:
+    name: Windows lock tests
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: uv run --no-project --with pytest --with-editable . python -m pytest tests/test_file_lock.py -o addopts= --noconftest -q
