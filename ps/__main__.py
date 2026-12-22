@@ -57,6 +57,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     capped.add_argument("cmd", nargs=argparse.REMAINDER, help="-- then the command")
     args = parser.parse_args(argv)
+    if args.no_wait and not args.slots:
+        parser.error("--no-wait needs --slots")
     cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
     if not cmd:
         parser.error("capped needs a command after --")

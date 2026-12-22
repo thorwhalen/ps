@@ -48,7 +48,7 @@ from contextlib import contextmanager, nullcontext
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 from ps.memory import footprint
-from ps.slots import slot
+from ps.slots import _env_holding, default_slot_dir, slot
 from ps.util import NEW_PROCESS_GROUP, descendants, kill_process_tree
 
 __all__ = [
@@ -254,7 +254,8 @@ def run_capped(
         slots: Run in one of this many machine-wide slots (:func:`ps.slots.slot`),
             shared by all who name the same ``slot_dir``; ``None``: no limit. The slot
             is this process's: killed with SIGKILL, it frees the slot while the job
-            runs on.
+            runs on. The command's environment says so (``$PS_SLOTS_HELD``), so a
+            capped run inside it takes no second slot of that folder.
         wait: With ``slots``, queue for one; ``False`` raises
             :class:`ps.slots.NoFreeSlot`.
         slot_dir: The slots' lock folder (default: :func:`ps.slots.default_slot_dir`).
@@ -286,8 +287,10 @@ def run_capped(
         options["creationflags"] = subprocess.BELOW_NORMAL_PRIORITY_CLASS
     peak, over = 0, False
     process = None
-    with held, _terminating_signals_raise() as guard:
+    with held as number, _terminating_signals_raise() as guard:
         try:
+            if number is not None:  # tell the job: a capped run inside it takes none
+                env = _env_holding(slot_dir or default_slot_dir(), env)
             process = subprocess.Popen(
                 cmd, cwd=cwd, env=env, stdout=stdout, stderr=stderr, **options
             )

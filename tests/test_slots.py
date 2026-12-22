@@ -3,22 +3,24 @@
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 import ps
+from ps import slots
 from ps.__main__ import main
 from ps.capped import run_capped
-from ps.slots import NoFreeSlot, slot
+from ps.slots import HELD_ENV, NoFreeSlot, default_slot_dir, slot
 
-pytestmark = pytest.mark.skipif(os.name == "nt", reason="flock is POSIX")
+posix_only = pytest.mark.skipif(os.name == "nt", reason="uid and symlinks")
 ROOT = os.path.dirname(os.path.dirname(ps.__file__))
 QUIET = dict(max_bytes=2**40, report=None, measure=lambda pid: 1)
 
 
 def test_slots_are_counted_and_freed(tmp_path):
     with slot(2, lock_dir=tmp_path) as first, slot(2, lock_dir=tmp_path) as second:
-        assert (first, second) == (0, 1)
+        assert (first, second) == (1, 0)
         with pytest.raises(NoFreeSlot):
             with slot(2, lock_dir=tmp_path, wait=False):
                 pass
@@ -54,7 +56,12 @@ def test_a_slot_is_shared_with_other_processes_and_freed_when_they_die(tmp_path)
 
 
 def test_waiting_says_so_once_then_runs(tmp_path):
-    lines = []
+    lines, tries = [], []
+
+    def sleep(seconds):  # a slot that is never freed fails the test, not hangs it
+        tries.append(seconds)
+        assert len(tries) < 5, "the slot was not freed"
+
     held = slot(1, lock_dir=tmp_path)
     held.__enter__()
 
@@ -62,7 +69,11 @@ def test_waiting_says_so_once_then_runs(tmp_path):
         lines.append(line)
         held.__exit__(None, None, None)
 
-    with slot(1, lock_dir=tmp_path, every=0.01, report=report):
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(slots.time, "sleep", sleep)
+        with slot(1, lock_dir=tmp_path, report=report):
+            pass
+    with slot(1, lock_dir=tmp_path, wait=False):
         pass
     assert len(lines) == 1 and "waiting" in lines[0]
 
@@ -90,6 +101,52 @@ def test_a_slot_count_is_a_positive_integer(tmp_path, n):
     with pytest.raises(ValueError):
         with slot(n, lock_dir=tmp_path):
             pass
+
+
+def test_a_capped_run_inside_a_capped_run_takes_no_second_slot(tmp_path):
+    inner = (
+        "import sys; from ps.capped import run_capped\n"
+        "sys.exit(run_capped([sys.executable, '-c', 'pass'], max_bytes=2**40,"
+        " slots=1, slot_dir=sys.argv[1], wait=False, report=None,"
+        " measure=lambda pid: 1))"
+    )
+    done = run_capped(
+        [sys.executable, "-c", inner, str(tmp_path)],
+        slots=1,
+        slot_dir=tmp_path,
+        env={**os.environ, "PYTHONPATH": ROOT},
+        **QUIET,
+    )
+    assert done == 0 and HELD_ENV not in os.environ
+
+
+def test_the_default_folder_is_the_machine_s_not_tmpdir_s(monkeypatch):
+    monkeypatch.delenv("PS_SLOT_DIR", raising=False)
+    first = default_slot_dir()
+    monkeypatch.setenv("TMPDIR", str(Path("elsewhere").resolve()))
+    assert default_slot_dir() == first
+    if os.name != "nt":
+        assert first == Path(f"/tmp/ps-slots-{os.getuid()}")
+
+
+@posix_only
+def test_a_default_folder_that_is_not_private_is_refused(tmp_path, monkeypatch):
+    monkeypatch.delenv("PS_SLOT_DIR", raising=False)
+    real = tmp_path / "real"
+    real.mkdir(mode=0o700)
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o777)
+    for folder in (link, shared):
+        monkeypatch.setattr(slots, "default_slot_dir", lambda: folder)
+        with pytest.raises(PermissionError):
+            with slot(1):
+                pass
+    monkeypatch.setattr(slots, "default_slot_dir", lambda: real)
+    with slot(1):
+        pass
 
 
 def test_the_command_line_fails_without_waiting(tmp_path, monkeypatch, capsys):
