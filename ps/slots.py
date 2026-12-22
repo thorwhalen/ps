@@ -30,13 +30,13 @@ import secrets
 import sys
 import tempfile
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
 from ps.isolated import _HELD_FILES, _is_file_at, _try_lock, _unlock
 
-__all__ = ["slot", "NoFreeSlot", "default_slot_dir"]
+__all__ = ["slot", "NoFreeSlot", "SlotFolderError", "default_slot_dir"]
 
 #: Environment variable naming the lock folder.
 SLOT_DIR_ENV = "PS_SLOT_DIR"
@@ -44,21 +44,33 @@ SLOT_DIR_ENV = "PS_SLOT_DIR"
 HELD_ENV = "PS_SLOTS_HELD"
 #: Seconds between two tries while waiting for a slot.
 DFLT_POLL_S = 2.0
+#: A check of an inherited mark locks a slot for an instant: ``wait=False`` looks
+#: once more after this many seconds before calling every slot taken.
+_PROBE_GRACE_S = 0.01
+_TOKEN_BYTES = 16
 
 
 class NoFreeSlot(RuntimeError):
     """Every slot is taken, and the caller did not want to wait."""
 
 
+class SlotFolderError(PermissionError):
+    """The lock folder cannot serve: not a folder, not yours, not writable, or named
+    by a relative ``$PS_SLOT_DIR``."""
+
+
 def default_slot_dir() -> Path:
-    """``$PS_SLOT_DIR``, else ``/tmp/ps-slots-<uid>``.
+    """``$PS_SLOT_DIR`` (``~`` expanded), else ``/tmp/ps-slots-<uid>``.
 
     Not ``tempfile.gettempdir()`` on POSIX: that follows ``$TMPDIR``, and the slots
     are for the whole machine. (On Windows it is the user's temporary folder.)
     """
     given = os.environ.get(SLOT_DIR_ENV)
     if given:
-        return Path(given)
+        folder = Path(given).expanduser()
+        if not folder.is_absolute():  # each working directory would get its own slots
+            raise SlotFolderError(f"{SLOT_DIR_ENV} must be an absolute path: {given!r}")
+        return folder
     if not hasattr(os, "getuid"):
         return Path(tempfile.gettempdir()) / "ps-slots"
     return Path(f"/tmp/ps-slots-{os.getuid()}")
@@ -68,16 +80,26 @@ def _log_to_stderr(message: str) -> None:
     print(message, file=sys.stderr, flush=True)
 
 
+def _slot_folder(lock_dir=None) -> Path:
+    """The absolute path of the lock folder named by ``lock_dir`` (None: default)."""
+    if not lock_dir:
+        return default_slot_dir()
+    return Path(os.path.abspath(Path(lock_dir).expanduser()))
+
+
 def _lock_folder(lock_dir) -> Path:
     """The folder, made if need be. The default one, at a guessable path in ``/tmp``,
     must be a real folder of this user that no one else can write to."""
-    folder = Path(lock_dir) if lock_dir else default_slot_dir()
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder = _slot_folder(lock_dir)
+    try:
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    except OSError as e:
+        raise SlotFolderError(f"cannot make the slot folder {folder}: {e}") from e
     if lock_dir or os.environ.get(SLOT_DIR_ENV) or not hasattr(os, "getuid"):
         return folder
     info = folder.lstat()
     if folder.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o022:
-        raise PermissionError(
+        raise SlotFolderError(
             f"{folder} is not a private folder of yours: set {SLOT_DIR_ENV} or lock_dir="
         )
     return folder
@@ -85,7 +107,11 @@ def _lock_folder(lock_dir) -> Path:
 
 def _try_hold(path: Path) -> Optional[list]:
     """The held box of the lock file ``path``, or None when it is taken."""
-    fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(path, flags, 0o600)
+    except OSError as e:
+        raise SlotFolderError(f"cannot open the slot file {path}: {e}") from e
     try:
         if _try_lock(fd):
             if _is_file_at(fd, path):
@@ -106,6 +132,9 @@ def _release(held: list) -> None:
         return
     _HELD_FILES.remove(held)
     try:
+        # no mark may count once the hold is over, whoever locks the file next
+        with suppress(OSError):
+            _write_token(fd, "\0" * 2 * _TOKEN_BYTES)
         _unlock(fd)
     finally:
         os.close(fd)
@@ -118,6 +147,25 @@ def _write_token(fd: int, token: str) -> None:
     os.lseek(fd, 0, os.SEEK_SET)
 
 
+def _locked_by_a_holder(fd: int) -> bool:
+    """Whether someone holds the slot open on ``fd``; leaves no lock behind.
+
+    On POSIX a shared lock asks, so that two checks do not see each other as holders.
+    """
+    if os.name == "nt":
+        if not _try_lock(fd):
+            return True
+    else:
+        import fcntl
+
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+    _unlock(fd)
+    return False
+
+
 def _still_held(path: Path, token: str) -> bool:
     """Whether the slot file ``path`` is locked and was last taken with ``token``."""
     try:
@@ -125,8 +173,7 @@ def _still_held(path: Path, token: str) -> bool:
     except OSError:
         return False
     try:
-        if _try_lock(fd):
-            _unlock(fd)
+        if not _locked_by_a_holder(fd):
             return False
         os.lseek(fd, 1, os.SEEK_SET)
         return os.read(fd, len(token)) == token.encode()
@@ -189,7 +236,7 @@ def _hold(
     if mark is not None:
         yield None, mark
         return
-    announced = False
+    announced = looked_again = False
     while True:
         folder = _lock_folder(lock_dir)  # again: it may have been removed
         for i in reversed(range(n)):
@@ -197,13 +244,17 @@ def _hold(
             if held is None:
                 continue
             try:
-                token = secrets.token_hex(16)
+                token = secrets.token_hex(_TOKEN_BYTES)
                 _write_token(held[0], token)
                 yield i, [i, token]
             finally:
                 _release(held)
             return
         if not wait:
+            if not looked_again:
+                looked_again = True
+                time.sleep(_PROBE_GRACE_S)
+                continue
             raise NoFreeSlot(f"all {n} slots of {folder} are taken")
         if not announced and report is not None:
             report(f"ps: waiting for one of {n} slots in {folder} ...")

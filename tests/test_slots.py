@@ -12,7 +12,15 @@ from ps import slots
 from ps.__main__ import main
 from ps.capped import run_capped
 from ps.memory import footprint
-from ps.slots import HELD_ENV, NoFreeSlot, default_slot_dir, slot
+from ps.slots import (
+    HELD_ENV,
+    NoFreeSlot,
+    SlotFolderError,
+    _hold,
+    _still_held,
+    default_slot_dir,
+    slot,
+)
 
 posix_only = pytest.mark.skipif(os.name == "nt", reason="uid and symlinks")
 ROOT = os.path.dirname(os.path.dirname(ps.__file__))
@@ -193,3 +201,53 @@ def test_a_mark_that_outlived_its_slot_counts_for_nothing(tmp_path, monkeypatch)
     monkeypatch.setenv(HELD_ENV, "not json")
     with slot(1, lock_dir=tmp_path, wait=False) as number:
         assert number == 0
+
+
+def test_a_home_relative_folder_is_one_folder_from_any_directory(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("PS_SLOT_DIR", "~/slots")
+    monkeypatch.chdir(tmp_path)
+    assert default_slot_dir() == tmp_path / "slots"
+    with slot(1, wait=False):
+        assert (tmp_path / "slots" / "slot-0").exists()
+    with slot(1, lock_dir="~/other", wait=False):
+        assert (tmp_path / "other" / "slot-0").exists()
+
+
+def test_a_relative_environment_folder_is_refused(monkeypatch):
+    monkeypatch.setenv("PS_SLOT_DIR", "slots")
+    with pytest.raises(SlotFolderError, match="absolute"):
+        with slot(1, wait=False):
+            pass
+
+
+def test_a_folder_that_is_a_file_has_its_own_error_and_exit_code(tmp_path, monkeypatch):
+    plain = tmp_path / "plain"
+    plain.write_text("")
+    monkeypatch.setenv("PS_SLOT_DIR", str(plain))
+    with pytest.raises(SlotFolderError):
+        with slot(1, wait=False):
+            pass
+    assert main(["capped", "--max-gb", "1", "--slots", "1", "--", sys.executable, "-V"]) == 78
+
+
+def test_a_released_slot_leaves_no_token_for_an_old_mark(tmp_path):
+    with _hold(1, lock_dir=tmp_path, wait=False) as (number, mark):
+        path = tmp_path / f"slot-{number}"
+        assert _still_held(path, mark[1])
+    assert mark[1].encode() not in path.read_bytes()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="flock")
+def test_a_check_in_progress_does_not_make_a_free_slot_read_as_held(tmp_path):
+    import fcntl
+
+    with _hold(1, lock_dir=tmp_path, wait=False) as (number, mark):
+        path = tmp_path / f"slot-{number}"
+    fd = os.open(path, os.O_RDWR)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH)  # another checker, caught mid-check
+        assert not _still_held(path, mark[1])
+    finally:
+        os.close(fd)

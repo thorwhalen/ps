@@ -7,10 +7,11 @@ import sys
 from typing import Optional, Sequence
 
 from ps.capped import DFLT_EVERY_S, DFLT_NICE, run_capped
-from ps.slots import NoFreeSlot
+from ps.slots import NoFreeSlot, SlotFolderError
 
 _GIB = 2**30
 _TRY_AGAIN = 75  # sysexits' EX_TEMPFAIL
+_BAD_CONFIG = 78  # sysexits' EX_CONFIG: the slot folder cannot serve
 _NOT_EXECUTABLE, _NOT_FOUND, _INTERRUPTED = 126, 127, 130  # the shell's own codes
 
 
@@ -69,6 +70,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except NoFreeSlot as e:
         print(f"ps capped: {e}", file=sys.stderr)
         return _TRY_AGAIN
+    except SlotFolderError as e:
+        print(f"ps capped: {e}", file=sys.stderr)
+        return _BAD_CONFIG
     except FileNotFoundError as e:
         print(f"ps capped: {e}", file=sys.stderr)
         return _NOT_FOUND
