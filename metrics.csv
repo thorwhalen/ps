@@ -1,8 +1,8 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-22T18:44:58.706796Z
-commit_sha,c46f081e3b568438be8dca4ea7277f292c2b6128
-commit_message,util: start_time answers None for a zombie on Linux (#49)
+timestamp,2026-12-22T18:45:04.484772Z
+commit_sha,2ae7132a5041c55963550485af6c68ad7e62b967
+commit_message,Merge c46f081e3b568438be8dca4ea7277f292c2b6128 into 4df0c2b84f3d2e8166b77c7659d11d42f9494f51
 python_version,3.10
 metrics.umpyre_stats.num_functions,4986
 metrics.umpyre_stats.num_classes,1336
@@ -36,4 +36,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,2.5107109546661377
+collection_duration_seconds,3.646728992462158

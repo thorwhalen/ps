@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 2.5107109546661377,
-  "commit_message": "util: start_time answers None for a zombie on Linux (#49)",
-  "commit_sha": "c46f081e3b568438be8dca4ea7277f292c2b6128",
+  "collection_duration_seconds": 3.646728992462158,
+  "commit_message": "Merge c46f081e3b568438be8dca4ea7277f292c2b6128 into 4df0c2b84f3d2e8166b77c7659d11d42f9494f51",
+  "commit_sha": "2ae7132a5041c55963550485af6c68ad7e62b967",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-22T18:44:58.706796Z",
+  "timestamp": "2026-12-22T18:45:04.484772Z",
   "workflow_status": {}
 }
