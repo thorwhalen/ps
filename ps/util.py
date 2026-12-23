@@ -3,6 +3,7 @@
 import functools
 import os
 import re
+from contextlib import suppress
 from math import isinf, isnan
 from shlex import quote as shlex_quote, split as shlex_split
 from subprocess import PIPE, Popen, TimeoutExpired
@@ -141,7 +142,7 @@ def _darwin_children(pid: int) -> list:
 _PROC_PIDTBSDINFO, _BSDINFO_SIZE, _BSDINFO_START = 3, 136, 120
 
 
-def _darwin_start_time(pid: int):
+def _darwin_start_time(pid: int, *, or_zombie=False):
     import ctypes
     import struct
 
@@ -149,7 +150,9 @@ def _darwin_start_time(pid: int):
     if lib is None:
         return None
     buf = ctypes.create_string_buffer(_BSDINFO_SIZE)
-    n = lib.proc_pidinfo(int(pid), _PROC_PIDTBSDINFO, 0, buf, _BSDINFO_SIZE)
+    n = lib.proc_pidinfo(
+        int(pid), _PROC_PIDTBSDINFO, int(or_zombie), buf, _BSDINFO_SIZE
+    )
     if n != _BSDINFO_SIZE:
         return None
     return struct.unpack_from("QQ", buf.raw, _BSDINFO_START)
@@ -275,9 +278,9 @@ def start_time(pid: int):
     Two readings are equal only for the same process, so a pid that now belongs to a
     later process can be told apart from the one first seen under it. Starts no
     process: ``proc_pidinfo`` on macOS, ``/proc/<pid>/stat`` on Linux,
-    ``GetProcessTimes`` on Windows; ``None`` for a process that is gone (on Linux that
-    includes a zombie: ended, but not yet collected by its parent), and always ``None``
-    elsewhere.
+    ``GetProcessTimes`` on Windows; ``None`` for a process that is gone (on Linux and
+    macOS that includes a zombie: ended, but not yet collected by its parent), and always
+    ``None`` elsewhere.
 
     >>> import os, sys
     >>> mine = start_time(os.getpid())
@@ -288,6 +291,8 @@ def start_time(pid: int):
     """
     import sys
 
+    if sys.platform == "darwin":
+        return _darwin_start_time(pid)
     if not sys.platform.startswith("linux"):
         return _recorded_start_time(pid)
     fields = _linux_stat(pid)
@@ -323,7 +328,7 @@ def _recorded_start_time(pid: int):
         fields = _linux_stat(pid)
         return fields[19] if len(fields) > 19 else None
     if sys.platform == "darwin":
-        return _darwin_start_time(pid)
+        return _darwin_start_time(pid, or_zombie=True)
     return None
 
 
@@ -545,10 +550,11 @@ def wait_and_reap(process, *, timeout=None, interval=0.25):
     Limits: a descendant that starts and is orphaned within one ``interval`` is not
     seen (only its group, if it stayed in ``process``'s); a process whose start time
     cannot be read (another user's: one started through ``sudo``, say) is never killed
-    as a survivor. On Windows the tree is read from the process table, and below a
-    process only while its start time can be read; each survivor is terminated by
-    handle after its start time is checked again. There is no process group there to
-    reach orphans the watcher never saw.
+    as a survivor. On POSIX a warning names one whose start time could be read earlier,
+    and on Linux another says when the last reading of the tree failed. On Windows the
+    tree is read from the process table, and below a process only while its start time
+    can be read; each survivor is terminated by handle after its start time is checked
+    again. There is no process group there to reach orphans the watcher never saw.
 
     >>> import subprocess, sys
     >>> child = subprocess.Popen([sys.executable, "-c", "pass"], **NEW_PROCESS_GROUP)
@@ -563,40 +569,64 @@ def wait_and_reap(process, *, timeout=None, interval=0.25):
             f"interval should be a positive number of seconds. Got: {interval!r}"
         )
     seen = set()  # (pid, start time) pairs: a recycled pid is a new pair
+    unread = None  # why the last reading of the tree failed, if it did
     stop = threading.Event()
 
     def watch():
+        nonlocal unread
         while process.returncode is None:  # once reaped, its pid may be someone else's
             try:
                 for pid in descendants(process.pid):
                     started = _recorded_start_time(pid)
                     if started is not None:
                         seen.add((pid, started))
-            except Exception:  # noqa: BLE001 - a missed reading must not break the wait
-                pass
+                unread = None
+            except Exception as e:  # noqa: BLE001 - a missed reading must not break the wait
+                unread = e
             if stop.wait(interval):
                 return
 
     watcher = threading.Thread(target=watch, name="wait_and_reap", daemon=True)
-    watcher.start()
 
     def reap():
         stop.set()
-        watcher.join()
-        survivors = [(pid, t) for pid, t in seen if _recorded_start_time(pid) == t]
-        if survivors:
-            _kill_survivors(survivors)
-        kill_process_tree(process)  # orphans in its group; ``process`` if still alive
+        with suppress(RuntimeError):  # it never started
+            watcher.join()
+        now = {pid: _recorded_start_time(pid) for pid, _ in seen}
+        survivors = [(pid, t) for pid, t in seen if now[pid] == t]
+        try:
+            if survivors:
+                _kill_survivors(survivors)
+        finally:  # its warning may have been made an error
+            kill_process_tree(process)  # orphans in its group; ``process`` if alive
+        # not on Windows: there ``os.kill(pid, 0)`` is no question but a Ctrl-C
+        unsure = [
+            p for p, t in now.items() if t is None and os.name != "nt" and _pid_alive(p)
+        ]
+        if unread is not None:
+            warn(
+                f"Could not read what process {process.pid} started ({unread!r}): "
+                "a process in a session of its own may still be running"
+            )
+        if unsure:
+            warn(
+                f"Could not read when these processes started, so they were not killed: "
+                f"{unsure}. Process {process.pid} may have started them"
+            )
 
     try:
+        watcher.start()
         code = process.wait(timeout=timeout)
     except BaseException:  # a timeout, and Ctrl-C too: the child is in its own session
-        kill_process_tree(process)
+        # a warning made an error must not hide why the wait ended, nor stop the clean-up
+        with suppress(Warning):
+            kill_process_tree(process)
         try:
             process.wait(timeout=_REAP_TIMEOUT)
         except TimeoutExpired:  # stuck in the kernel: leave it, the kill is sent
             pass
-        reap()
+        with suppress(Warning):
+            reap()
         raise
     reap()
     return code

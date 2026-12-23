@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import time
+import warnings
 from contextlib import suppress
 
 import pytest
@@ -311,3 +312,133 @@ def test_the_group_of_an_uncollected_worker_is_still_killed(tmp_path, monkeypatc
             with suppress(OSError, ValueError):
                 os.kill(int(pid.read_text()), signal.SIGKILL)
                 os.waitpid(int(pid.read_text()), 0)
+
+
+def test_a_child_is_killed_when_no_watcher_can_be_started(monkeypatch):
+    import threading
+
+    def no_thread(self):
+        raise RuntimeError("can't start new thread")
+
+    child = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(60)"], **NEW_PROCESS_GROUP
+    )
+    monkeypatch.setattr(threading.Thread, "start", no_thread)
+    try:
+        with pytest.raises(RuntimeError, match="can't start new thread"):
+            wait_and_reap(child, timeout=30)
+        assert child.returncode is not None
+    finally:
+        child.kill()
+        child.wait()
+
+
+def _sleeper(seconds):
+    return subprocess.Popen(
+        [sys.executable, "-c", f"import time; time.sleep({seconds})"], **NEW_PROCESS_GROUP
+    )
+
+
+@pytest.mark.parametrize("recovers", [False, True])
+def test_a_tree_that_cannot_be_read_is_said(monkeypatch, recovers):
+    """One missed reading is made up for by the next: only the last one counts."""
+    real, calls = ps.util.descendants, []
+
+    def unreadable(pid=None):
+        calls.append(pid)
+        if recovers and len(calls) > 1:
+            return real(pid)
+        raise PermissionError("no process table")
+
+    monkeypatch.setattr(ps.util, "descendants", unreadable)
+    with warnings.catch_warnings(record=True) as said:
+        warnings.simplefilter("always")
+        assert wait_and_reap(_sleeper(0.5), timeout=30, interval=0.05) == 0
+    assert len(calls) > 1
+    said = [str(w.message) for w in said if "no process table" in str(w.message)]
+    assert len(said) == (0 if recovers else 1)
+
+
+def test_a_worker_whose_start_time_can_no_longer_be_read_is_named(
+    tmp_path, cleanup, monkeypatch
+):
+    child, pidfile = _start(tmp_path, "own", linger=1.0)
+    real = ps.util._recorded_start_time
+    monkeypatch.setattr(
+        ps.util,
+        "_recorded_start_time",
+        lambda pid: real(pid) if child.returncode is None else None,
+    )
+    with pytest.warns(UserWarning, match="when these processes started") as said:
+        assert wait_and_reap(child, timeout=30, interval=0.05) == 3
+    worker = _worker(pidfile)
+    cleanup.append(worker)
+    assert f"[{worker}]" in str(said[0].message)
+    assert not _gone_soon(worker, timeout=1.0)  # named, and spared
+
+
+def test_a_worker_that_ended_by_itself_is_not_warned_about():
+    code = "import subprocess, sys; subprocess.run([sys.executable, '-c', 'import time; time.sleep(.4)'])"
+    child = subprocess.Popen([sys.executable, "-c", code], **NEW_PROCESS_GROUP)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert wait_and_reap(child, timeout=30, interval=0.05) == 0
+
+
+@pytest.mark.parametrize("linger", [120, 1.0], ids=["timeout", "ends by itself"])
+def test_a_warning_made_an_error_stops_no_kill(tmp_path, cleanup, monkeypatch, linger):
+    """The tree is read while the child runs, and cannot be when it is time to kill."""
+    child, pidfile = _start(tmp_path, "own", linger=linger)
+    _wait_for(pidfile)
+    worker = _worker(pidfile)
+    cleanup.append(worker)
+    real, seen = ps.util.descendants, []
+
+    def unreadable_later(pid=None):
+        if seen:
+            raise PermissionError("no process table")
+        found = real(pid)
+        seen.extend(p for p in found if p == worker)
+        return found
+
+    monkeypatch.setattr(ps.util, "descendants", unreadable_later)
+    timed_out = linger > 100
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(subprocess.TimeoutExpired if timed_out else UserWarning):
+            wait_and_reap(child, timeout=0.6 if timed_out else 30, interval=0.05)
+    assert child.returncode is not None
+    assert _gone_soon(worker)
+
+
+def test_an_orphan_of_the_group_is_killed_though_a_survivors_warning_is_an_error(
+    tmp_path, cleanup, monkeypatch
+):
+    child, pidfile = _start(tmp_path, "group", linger=0.5)
+    _wait_for(pidfile)
+    cleanup.append(_worker(pidfile))
+    # the watcher never saw the orphan; what it did see cannot be killed quietly
+    monkeypatch.setattr(ps.util, "descendants", lambda pid=None: [os.getpid()])
+
+    def warns(survivors):
+        raise UserWarning("made an error")
+
+    monkeypatch.setattr(ps.util, "_kill_survivors", warns)
+    with pytest.raises(UserWarning):
+        wait_and_reap(child, timeout=30, interval=0.05)
+    assert _gone_soon(_worker(pidfile))
+
+
+def test_on_macos_only_the_reaper_asks_for_zombies(monkeypatch):
+    """libproc answers for a zombie only when its third argument says so."""
+    asked = []
+
+    class Lib:
+        def proc_pidinfo(self, pid, flavour, or_zombie, buf, size):
+            asked.append(or_zombie)
+            return size
+
+    monkeypatch.setattr(ps.util, "_LIBPROC", [Lib()])
+    monkeypatch.setattr(sys, "platform", "darwin")
+    ps.util._recorded_start_time(1), start_time(1)
+    assert asked == [1, 0]
