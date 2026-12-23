@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 3.351743698120117,
-  "commit_message": "slots: review fixes to the folder path, mark checks and folder errors (#51)\n\nFixes from an independent review of #45.",
-  "commit_sha": "fafdd9493889f36fad5b4ab290f46f353c9abe11",
+  "collection_duration_seconds": 2.327418088912964,
+  "commit_message": "Command: the items of a list reach the command as they are\n\nA list was joined with spaces and split again by run, so an item with a space\nbecame two arguments. Items are now quoted in the instruction; a string is\nsplit as before.",
+  "commit_sha": "89f22182a948b2bb601b7cefa713108832b2963c",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -12,18 +12,18 @@
     },
     "umpyre_stats": {
       "comment_lines": 11508,
-      "comment_lines_ratio": 0.05378273792832707,
-      "docs_lines": 16860,
-      "empty_lines": 24737,
-      "empty_lines_ratio": 0.11560858430074963,
+      "comment_lines_ratio": 0.05377519836263212,
+      "docs_lines": 16879,
+      "empty_lines": 24740,
+      "empty_lines_ratio": 0.11560639620190466,
       "files_analyzed": 537,
-      "function_lines": 79928,
-      "function_lines_ratio": 0.3735442020451274,
-      "mean_lines_per_function": 16.01442596674013,
+      "function_lines": 79956,
+      "function_lines_ratio": 0.3736226764235848,
+      "mean_lines_per_function": 16.02003606491685,
       "num_classes": 1337,
       "num_functions": 4991,
-      "pypi_version": "0.1.38",
-      "total_lines": 213972
+      "pypi_version": "0.1.39",
+      "total_lines": 214002
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -33,15 +33,15 @@
       "total_loc": 0
     },
     "workflow_status": {
-      "last_run_status": "failure",
-      "last_success_timestamp": "2026-12-22T19:17:00Z",
-      "recent_failure_count": 5,
-      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51146942515",
+      "last_run_status": "success",
+      "last_success_timestamp": "2026-12-22T19:20:51Z",
+      "recent_failure_count": 4,
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51147406380",
       "total_runs_analyzed": 10
     }
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-22T19:19:29.760599Z",
+  "timestamp": "2026-12-23T02:50:35.125101Z",
   "workflow_status": {}
 }
