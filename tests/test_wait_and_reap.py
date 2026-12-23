@@ -392,12 +392,14 @@ def test_a_warning_made_an_error_stops_no_kill(tmp_path, cleanup, monkeypatch, l
     _wait_for(pidfile)
     worker = _worker(pidfile)
     cleanup.append(worker)
-    real, end = ps.util.descendants, time.monotonic() + 0.4
+    real, seen = ps.util.descendants, []
 
     def unreadable_later(pid=None):
-        if time.monotonic() > end:
+        if seen:
             raise PermissionError("no process table")
-        return real(pid)
+        found = real(pid)
+        seen.extend(p for p in found if p == worker)
+        return found
 
     monkeypatch.setattr(ps.util, "descendants", unreadable_later)
     timed_out = linger > 100
