@@ -1,10 +1,8 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-23T12:47:50.604629Z
-commit_sha,d84a6978461ce09255a382da2350dd5084a4c6dd
-commit_message,"Memory tests: made-up environments, and framework builds of Python
-
-Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+timestamp,2026-12-23T12:48:07.318962Z
+commit_sha,382e53a0b10f033bf7cf69ac9eebcbb969705e3e
+commit_message,Merge d84a6978461ce09255a382da2350dd5084a4c6dd into 9ca197d24b85c5171a620c1556979045b54cf91c
 python_version,3.10
 metrics.umpyre_stats.num_functions,4691
 metrics.umpyre_stats.num_classes,1276
@@ -20,9 +18,9 @@ metrics.umpyre_stats.mean_lines_per_function,16.132381155403966
 metrics.umpyre_stats.files_analyzed,526
 metrics.umpyre_stats.pypi_version,0.1.42
 metrics.workflow_status.last_run_status,success
-metrics.workflow_status.last_success_timestamp,2026-12-23T06:37:33Z
+metrics.workflow_status.last_success_timestamp,2026-12-23T12:47:56Z
 metrics.workflow_status.recent_failure_count,0
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51267475407
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51335638415
 metrics.workflow_status.total_runs_analyzed,10
 metrics.wily.cyclomatic_avg,0.0
 metrics.wily.maintainability_index,0.0
@@ -38,4 +36,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,3.4909186363220215
+collection_duration_seconds,3.776244640350342
