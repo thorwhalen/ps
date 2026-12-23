@@ -1,6 +1,6 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-23T17:47:50.169844Z
+timestamp,2026-12-23T17:48:00.555270Z
 commit_sha,fb30bddf53da8b71a890e7c610ab89bb5bb2156f
 commit_message,"wait_and_reap kills when no watcher starts, and says what it could not read (#58)
 
@@ -62,4 +62,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,1.0928301811218262
+collection_duration_seconds,1.3308238983154297
