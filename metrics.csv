@@ -1,33 +1,26 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-23T03:02:55.784083Z
-commit_sha,fc410e4728389da4bc234b305fe6c2d2dd6111d8
-commit_message,"Read /proc names cut inside a letter; kill the root when its tree cannot be read (#53)
-
-* Read /proc names cut inside a letter; kill the root when its tree cannot be read
-
-Linux keeps 15 bytes of a process name, which can split a multi-byte letter:
-the strict read raised, for every caller that scans the process table.
-
-* Warn when the tree below a killed process could not be read"
+timestamp,2026-12-23T05:17:51.122746Z
+commit_sha,fdad7f9421c342b736c7375d44751229396f9a18
+commit_message,argv and environ_values count empty arguments
 python_version,3.10
-metrics.umpyre_stats.num_functions,4689
+metrics.umpyre_stats.num_functions,4691
 metrics.umpyre_stats.num_classes,1276
-metrics.umpyre_stats.total_lines,207799
-metrics.umpyre_stats.empty_lines,23703
-metrics.umpyre_stats.comment_lines,11129
-metrics.umpyre_stats.docs_lines,15986
-metrics.umpyre_stats.function_lines,75647
-metrics.umpyre_stats.empty_lines_ratio,0.11406695893627977
-metrics.umpyre_stats.comment_lines_ratio,0.053556561869883876
-metrics.umpyre_stats.function_lines_ratio,0.3640392879657746
-metrics.umpyre_stats.mean_lines_per_function,16.132864150138623
+metrics.umpyre_stats.total_lines,207831
+metrics.umpyre_stats.empty_lines,23711
+metrics.umpyre_stats.comment_lines,11130
+metrics.umpyre_stats.docs_lines,15997
+metrics.umpyre_stats.function_lines,75671
+metrics.umpyre_stats.empty_lines_ratio,0.1140878887172751
+metrics.umpyre_stats.comment_lines_ratio,0.05355312730054708
+metrics.umpyre_stats.function_lines_ratio,0.36409871482117684
+metrics.umpyre_stats.mean_lines_per_function,16.131102110424216
 metrics.umpyre_stats.files_analyzed,526
-metrics.umpyre_stats.pypi_version,0.1.40
+metrics.umpyre_stats.pypi_version,0.1.41
 metrics.workflow_status.last_run_status,success
-metrics.workflow_status.last_success_timestamp,2026-12-23T03:01:05Z
+metrics.workflow_status.last_success_timestamp,2026-12-23T03:04:16Z
 metrics.workflow_status.recent_failure_count,0
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51233420666
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51233932612
 metrics.workflow_status.total_runs_analyzed,10
 metrics.wily.cyclomatic_avg,0.0
 metrics.wily.maintainability_index,0.0
@@ -43,4 +36,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,3.109624147415161
+collection_duration_seconds,2.559788703918457

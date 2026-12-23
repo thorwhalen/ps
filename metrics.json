@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 3.109624147415161,
-  "commit_message": "Read /proc names cut inside a letter; kill the root when its tree cannot be read (#53)\n\n* Read /proc names cut inside a letter; kill the root when its tree cannot be read\n\nLinux keeps 15 bytes of a process name, which can split a multi-byte letter:\nthe strict read raised, for every caller that scans the process table.\n\n* Warn when the tree below a killed process could not be read",
-  "commit_sha": "fc410e4728389da4bc234b305fe6c2d2dd6111d8",
+  "collection_duration_seconds": 2.559788703918457,
+  "commit_message": "argv and environ_values count empty arguments",
+  "commit_sha": "fdad7f9421c342b736c7375d44751229396f9a18",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 11129,
-      "comment_lines_ratio": 0.053556561869883876,
-      "docs_lines": 15986,
-      "empty_lines": 23703,
-      "empty_lines_ratio": 0.11406695893627977,
+      "comment_lines": 11130,
+      "comment_lines_ratio": 0.05355312730054708,
+      "docs_lines": 15997,
+      "empty_lines": 23711,
+      "empty_lines_ratio": 0.1140878887172751,
       "files_analyzed": 526,
-      "function_lines": 75647,
-      "function_lines_ratio": 0.3640392879657746,
-      "mean_lines_per_function": 16.132864150138623,
+      "function_lines": 75671,
+      "function_lines_ratio": 0.36409871482117684,
+      "mean_lines_per_function": 16.131102110424216,
       "num_classes": 1276,
-      "num_functions": 4689,
-      "pypi_version": "0.1.40",
-      "total_lines": 207799
+      "num_functions": 4691,
+      "pypi_version": "0.1.41",
+      "total_lines": 207831
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -34,14 +34,14 @@
     },
     "workflow_status": {
       "last_run_status": "success",
-      "last_success_timestamp": "2026-12-23T03:01:05Z",
+      "last_success_timestamp": "2026-12-23T03:04:16Z",
       "recent_failure_count": 0,
-      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51233420666",
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51233932612",
       "total_runs_analyzed": 10
     }
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-23T03:02:55.784083Z",
+  "timestamp": "2026-12-23T05:17:51.122746Z",
   "workflow_status": {}
 }
