@@ -1,8 +1,8 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-23T17:27:03.522012Z
-commit_sha,cc19fce3df44d6028c7b5b140eb853c947d06b22
-commit_message,Merge ad8634243d2a7e3c6fa6ab639c4886aa65d5248d into 3f3426e23e3265bd9f588a39707cb99add8047c0
+timestamp,2026-12-23T17:44:23.423309Z
+commit_sha,b35070b1b01a32acdde4108586db8ccdfc240946
+commit_message,Merge 34f619b65ba86661b636990369ccb04c8bb3e7b4 into 3f3426e23e3265bd9f588a39707cb99add8047c0
 python_version,3.10
 metrics.umpyre_stats.num_functions,213
 metrics.umpyre_stats.num_classes,21
@@ -18,17 +18,17 @@ metrics.umpyre_stats.mean_lines_per_function,16.051643192488264
 metrics.umpyre_stats.files_analyzed,11
 metrics.umpyre_stats.pypi_version,0.1.43
 metrics.workflow_status.last_run_status,success
-metrics.workflow_status.last_success_timestamp,2026-12-23T17:22:53Z
+metrics.workflow_status.last_success_timestamp,2026-12-23T17:27:10Z
 metrics.workflow_status.recent_failure_count,0
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51393052554
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51393999140
 metrics.workflow_status.total_runs_analyzed,10
 metrics.wily.cyclomatic_avg,3.1235521235521237
-metrics.wily.maintainability_index,49.17359028119324
-metrics.wily.total_loc,9004
+metrics.wily.maintainability_index,49.172313643130614
+metrics.wily.total_loc,9006
 metrics.wily.files_analyzed,28
 metrics.coverage.line_coverage,0.0
 metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,1.0789356231689453
+collection_duration_seconds,1.3072504997253418
