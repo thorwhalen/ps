@@ -1,5 +1,5 @@
 {
-  "collection_duration_seconds": 2.327418088912964,
+  "collection_duration_seconds": 2.8627986907958984,
   "commit_message": "Command: the items of a list reach the command as they are\n\nA list was joined with spaces and split again by run, so an item with a space\nbecame two arguments. Items are now quoted in the instruction; a string is\nsplit as before.",
   "commit_sha": "89f22182a948b2bb601b7cefa713108832b2963c",
   "metrics": {
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 11508,
-      "comment_lines_ratio": 0.05377519836263212,
-      "docs_lines": 16879,
-      "empty_lines": 24740,
-      "empty_lines_ratio": 0.11560639620190466,
-      "files_analyzed": 537,
-      "function_lines": 79956,
-      "function_lines_ratio": 0.3736226764235848,
-      "mean_lines_per_function": 16.02003606491685,
-      "num_classes": 1337,
-      "num_functions": 4991,
+      "comment_lines": 11127,
+      "comment_lines_ratio": 0.05354951417062501,
+      "docs_lines": 15984,
+      "empty_lines": 23703,
+      "empty_lines_ratio": 0.11407244849342361,
+      "files_analyzed": 526,
+      "function_lines": 75634,
+      "function_lines_ratio": 0.36399424416114423,
+      "mean_lines_per_function": 16.130091703988057,
+      "num_classes": 1276,
+      "num_functions": 4689,
       "pypi_version": "0.1.39",
-      "total_lines": 214002
+      "total_lines": 207789
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-23T02:50:35.125101Z",
+  "timestamp": "2026-12-23T02:50:47.873555Z",
   "workflow_status": {}
 }
