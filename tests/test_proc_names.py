@@ -2,7 +2,6 @@
 bytes of it), and a kill whose tree cannot be read. Portable: the folder is made here."""
 
 import os
-import subprocess
 import sys
 
 import pytest
@@ -54,12 +53,12 @@ def test_a_failed_measure_kills_the_job_even_when_its_tree_cannot_be_read(monkey
         return unreadable(pid)
 
     monkeypatch.setattr(util, "descendants", unreadable)
-    try:
+    with pytest.warns(UserWarning, match="may still be running"):
         with pytest.raises(UnicodeDecodeError):
             run_capped(SLEEP, max_bytes=2**40, measure=measure, report=None)
-        with pytest.raises(ProcessLookupError):  # killed, and reaped
-            os.kill(started[0], 0)
-    finally:
-        subprocess.call(
-            ["kill", "-9", str(started[0])], stderr=subprocess.DEVNULL
-        )
+    try:
+        os.kill(started[0], 0)
+    except ProcessLookupError:
+        return  # killed, and reaped
+    os.kill(started[0], 9)
+    pytest.fail("the job was left running")

@@ -430,7 +430,8 @@ def kill_process_tree(process):
     provided ``process`` was started with :data:`NEW_PROCESS_GROUP`.
 
     Limits: a process that starts a session of its own between the two reads is
-    killed but its children may escape; and when ``process`` had already been
+    killed but its children may escape; when the tree cannot be read, only ``process``
+    and its group are killed, with a warning that says so; and when ``process`` had already been
     reaped, its group is killed only if its pid is not alive (alive, it is another
     process now). A reused pid whose new owner made a group, forked and exited
     is not told apart from orphans of ``process``: rare, as pids cycle slowly.
@@ -484,14 +485,15 @@ def _kill_trees(roots) -> None:
     import signal
 
     own, me = os.getpgrp(), os.getpid()
+    unread = {}  # root -> why its tree could not be read
 
     def tree():
         found = list(roots)
         for root in roots:
             try:
                 found += descendants(root)
-            except Exception:  # noqa: BLE001 - an unreadable tree must not spare the root
-                pass
+            except Exception as e:  # noqa: BLE001 - this must not spare the root
+                unread[root] = e
         return [p for p in dict.fromkeys(found) if p != me]
 
     first = everything = tree()
@@ -500,6 +502,11 @@ def _kill_trees(roots) -> None:
         everything = list(dict.fromkeys(first + tree()))
     finally:  # whatever happens, nothing is left stopped
         _signal_tree(everything, signal.SIGKILL, own_group=own)
+    for root, error in unread.items():
+        warn(
+            f"Killed process {root} and its group, but could not read what it started "
+            f"({error!r}): a process in a session of its own may still be running"
+        )
 
 
 def _kill_survivors(survivors) -> None:
