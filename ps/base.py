@@ -39,13 +39,16 @@ def _quote_item(item: str, *, windows: bool | None = None) -> str:
 
     The default ``run`` splits as a POSIX shell does, on every platform. ``cmd.exe``,
     which a custom ``run`` may use on Windows, knows only double quotes: they are used
-    there for the items both read alike.
+    there for the items both read alike. Not protected from ``cmd.exe``: a ``%VAR%``,
+    and an item with a ``"``, a double backslash or a final one.
 
     >>> _quote_item("-la"), _quote_item("my dir", windows=False)
     ('-la', "'my dir'")
     >>> _quote_item("my dir", windows=True)
     '"my dir"'
     """
+    if not isinstance(item, str):  # shlex.quote makes an empty argument of None and 0
+        raise TypeError(f"the items of a list are strings, not {item!r}")
     windows = os.name == "nt" if windows is None else windows
     quoted = shlex_quote(item)
     if windows and quoted != item:

@@ -70,9 +70,10 @@ def test_plain_words_are_not_quoted():
     assert Command("ls").instruction_str(["-la", "/tmp/x"]) == "ls -la /tmp/x"
 
 
-def test_an_item_that_is_not_a_string_is_refused():
+@pytest.mark.parametrize("item", [3, 0, None, False, b"", b"x"])
+def test_an_item_that_is_not_a_string_is_refused(item):
     with pytest.raises(TypeError):
-        Command("ls").instruction_str(["-n", 3])
+        Command("ls").instruction_str(["-n", item])
 
 
 @pytest.mark.parametrize("item", [*ITEMS, "C:\\my dir\\x", "C:\\my dir\\", "\\\\srv\\x"])
