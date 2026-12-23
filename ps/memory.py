@@ -258,7 +258,8 @@ def _darwin_procargs(pid: int):
 
 def _read(path: str) -> Optional[str]:
     try:
-        with open(path) as f:
+        # a process name can be cut inside a multi-byte letter
+        with open(path, errors="replace") as f:
             return f.read()
     except OSError:
         return None
