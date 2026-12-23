@@ -1,17 +1,8 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-23T17:13:53.544720Z
-commit_sha,b6b17a83ee7fa629dec7a8bab53f809b8def6658
-commit_message,"wait_and_reap kills when no watcher starts, and says what it could not read
-
-When no thread could be started the call raised and left the process
-running. It is now killed, as for any other failure of the wait. A process
-tree whose last reading failed, and a survivor whose start time can no
-longer be read, are warned about.
-
-Closes #54
-
-Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+timestamp,2026-12-23T17:14:03.906662Z
+commit_sha,3f841cbcd42a27c2127761297845faa2d83fc442
+commit_message,Merge b6b17a83ee7fa629dec7a8bab53f809b8def6658 into 3f3426e23e3265bd9f588a39707cb99add8047c0
 python_version,3.10
 metrics.umpyre_stats.num_functions,213
 metrics.umpyre_stats.num_classes,21
@@ -40,4 +31,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,1.2160935401916504
+collection_duration_seconds,1.3458008766174316
