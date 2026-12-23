@@ -142,7 +142,7 @@ def _darwin_children(pid: int) -> list:
 _PROC_PIDTBSDINFO, _BSDINFO_SIZE, _BSDINFO_START = 3, 136, 120
 
 
-def _darwin_start_time(pid: int):
+def _darwin_start_time(pid: int, *, or_zombie=False):
     import ctypes
     import struct
 
@@ -150,7 +150,9 @@ def _darwin_start_time(pid: int):
     if lib is None:
         return None
     buf = ctypes.create_string_buffer(_BSDINFO_SIZE)
-    n = lib.proc_pidinfo(int(pid), _PROC_PIDTBSDINFO, 0, buf, _BSDINFO_SIZE)
+    n = lib.proc_pidinfo(
+        int(pid), _PROC_PIDTBSDINFO, int(or_zombie), buf, _BSDINFO_SIZE
+    )
     if n != _BSDINFO_SIZE:
         return None
     return struct.unpack_from("QQ", buf.raw, _BSDINFO_START)
@@ -276,9 +278,9 @@ def start_time(pid: int):
     Two readings are equal only for the same process, so a pid that now belongs to a
     later process can be told apart from the one first seen under it. Starts no
     process: ``proc_pidinfo`` on macOS, ``/proc/<pid>/stat`` on Linux,
-    ``GetProcessTimes`` on Windows; ``None`` for a process that is gone (on Linux that
-    includes a zombie: ended, but not yet collected by its parent), and always ``None``
-    elsewhere.
+    ``GetProcessTimes`` on Windows; ``None`` for a process that is gone (on Linux and
+    macOS that includes a zombie: ended, but not yet collected by its parent), and always
+    ``None`` elsewhere.
 
     >>> import os, sys
     >>> mine = start_time(os.getpid())
@@ -289,6 +291,8 @@ def start_time(pid: int):
     """
     import sys
 
+    if sys.platform == "darwin":
+        return _darwin_start_time(pid)
     if not sys.platform.startswith("linux"):
         return _recorded_start_time(pid)
     fields = _linux_stat(pid)
@@ -324,7 +328,7 @@ def _recorded_start_time(pid: int):
         fields = _linux_stat(pid)
         return fields[19] if len(fields) > 19 else None
     if sys.platform == "darwin":
-        return _darwin_start_time(pid)
+        return _darwin_start_time(pid, or_zombie=True)
     return None
 
 
@@ -546,11 +550,11 @@ def wait_and_reap(process, *, timeout=None, interval=0.25):
     Limits: a descendant that starts and is orphaned within one ``interval`` is not
     seen (only its group, if it stayed in ``process``'s); a process whose start time
     cannot be read (another user's: one started through ``sudo``, say) is never killed
-    as a survivor (a warning names one that was seen before). A warning also says when
-    the last reading of the tree failed. On Windows the tree is read from the process
-    table, and below a process only while its start time can be read; each survivor is
-    terminated by handle after its start time is checked again. There is no process
-    group there to reach orphans the watcher never saw.
+    as a survivor. On POSIX a warning names one whose start time could be read earlier,
+    and on Linux another says when the last reading of the tree failed. On Windows the
+    tree is read from the process table, and below a process only while its start time
+    can be read; each survivor is terminated by handle after its start time is checked
+    again. There is no process group there to reach orphans the watcher never saw.
 
     >>> import subprocess, sys
     >>> child = subprocess.Popen([sys.executable, "-c", "pass"], **NEW_PROCESS_GROUP)
@@ -617,7 +621,8 @@ def wait_and_reap(process, *, timeout=None, interval=0.25):
             process.wait(timeout=_REAP_TIMEOUT)
         except TimeoutExpired:  # stuck in the kernel: leave it, the kill is sent
             pass
-        reap()
+        with suppress(Warning):  # one made an error must not hide why the wait ended
+            reap()
         raise
     reap()
     return code

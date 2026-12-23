@@ -374,7 +374,7 @@ def test_a_worker_whose_start_time_can_no_longer_be_read_is_named(
     worker = _worker(pidfile)
     cleanup.append(worker)
     assert f"[{worker}]" in str(said[0].message)
-    assert _alive(worker)
+    assert not _gone_soon(worker, timeout=1.0)  # named, and spared
 
 
 def test_a_worker_that_ended_by_itself_is_not_warned_about():
@@ -383,3 +383,33 @@ def test_a_worker_that_ended_by_itself_is_not_warned_about():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         assert wait_and_reap(child, timeout=30, interval=0.05) == 0
+
+
+def test_a_warning_made_an_error_does_not_hide_the_timeout(monkeypatch):
+    def unreadable(pid=None):
+        raise PermissionError("no process table")
+
+    child = _sleeper(60)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        # the kill reads the tree too, and has a warning of its own
+        monkeypatch.setattr(ps.util, "_kill_trees", lambda roots: None)
+        monkeypatch.setattr(ps.util, "descendants", unreadable)
+        with pytest.raises(subprocess.TimeoutExpired):
+            wait_and_reap(child, timeout=0.3, interval=0.05)
+    assert child.returncode is not None
+
+
+def test_on_macos_only_the_reaper_asks_for_zombies(monkeypatch):
+    """libproc answers for a zombie only when its third argument says so."""
+    asked = []
+
+    class Lib:
+        def proc_pidinfo(self, pid, flavour, or_zombie, buf, size):
+            asked.append(or_zombie)
+            return size
+
+    monkeypatch.setattr(ps.util, "_LIBPROC", [Lib()])
+    monkeypatch.setattr(sys, "platform", "darwin")
+    ps.util._recorded_start_time(1), start_time(1)
+    assert asked == [1, 0]
