@@ -1,10 +1,8 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-23T17:44:27.035755Z
-commit_sha,34f619b65ba86661b636990369ccb04c8bb3e7b4
-commit_message,"The tree turns unreadable once the worker was seen, not after a time
-
-Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+timestamp,2026-12-23T17:44:37.007377Z
+commit_sha,b35070b1b01a32acdde4108586db8ccdfc240946
+commit_message,Merge 34f619b65ba86661b636990369ccb04c8bb3e7b4 into 3f3426e23e3265bd9f588a39707cb99add8047c0
 python_version,3.10
 metrics.umpyre_stats.num_functions,213
 metrics.umpyre_stats.num_classes,21
@@ -33,4 +31,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,1.0160667896270752
+collection_duration_seconds,1.12357759475708
