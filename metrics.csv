@@ -1,8 +1,8 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-23T06:22:55.215291Z
-commit_sha,13f4f6168028b5abb87f4d589590aeb4c471e546
-commit_message,State the limit of a rewritten title; test near the size limit
+timestamp,2026-12-23T06:22:57.527329Z
+commit_sha,d458a323ef3a4af39ac9efe6c5aad53bf083aab7
+commit_message,Merge 13f4f6168028b5abb87f4d589590aeb4c471e546 into 4e2c7a2eb76ddf382cafca77733e8a6dc88045d6
 python_version,3.10
 metrics.umpyre_stats.num_functions,4993
 metrics.umpyre_stats.num_classes,1337
@@ -36,4 +36,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,2.7482523918151855
+collection_duration_seconds,2.274057388305664
