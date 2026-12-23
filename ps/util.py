@@ -641,8 +641,8 @@ def run(
     A parametrizable way to run shell commands.
 
     :param args: The "command" or "instruction" to run.
-    It can be the same string you'd type in the console, or a tokenized sequence of
-    its command and arguments.
+    It can be the same string you'd type in the console, or parts of it. Every part is
+    split as a POSIX shell would: quote what must stay whole (``shlex.quote``).
     :param timeout: Maximum number of seconds to wait for the command to finish.
     ``None`` (the default) waits forever, as it always has, and so does ``inf``.
     When the command overruns, the command's own process is killed and a

@@ -5,7 +5,9 @@ The supported ways to change *how* a command is run are ``Command(run=...)`` and
 detail: rebinding it is not a supported extension point.
 """
 
+import os
 from functools import partial, wraps
+from shlex import quote as shlex_quote
 from subprocess import DEVNULL
 from typing import Optional, Union
 from warnings import warn
@@ -32,10 +34,25 @@ def mk_raw_command_func(command: str):
     return run_command
 
 
-def join_if_not_string(iterable: Iterable) -> str:
-    if not isinstance(iterable, str):
-        iterable = " ".join(iterable)
-    return iterable
+def _quote_item(item: str, *, windows: bool | None = None) -> str:
+    """``item`` quoted, so that whatever splits the instruction reads it back whole.
+
+    The default ``run`` splits as a POSIX shell does, on every platform. ``cmd.exe``,
+    which a custom ``run`` may use on Windows, knows only double quotes: they are used
+    there for the items both read alike.
+
+    >>> _quote_item("-la"), _quote_item("my dir", windows=False)
+    ('-la', "'my dir'")
+    >>> _quote_item("my dir", windows=True)
+    '"my dir"'
+    """
+    windows = os.name == "nt" if windows is None else windows
+    quoted = shlex_quote(item)
+    if windows and quoted != item:
+        read_alike = not ('"' in item or "\\\\" in item or item.endswith("\\"))
+        if read_alike:
+            return f'"{item}"'
+    return quoted
 
 
 # TODO: Figure out the standard CLI language: command, instruction, argument, parameter
@@ -212,13 +229,26 @@ class Command:
         self.get_doc = get_doc
 
     def __call__(self, args: Iterable = ""):
+        """Run the command with ``args``: a string, split as a shell would, or a list
+        (any iterable of strings), whose items reach the command as they are."""
         return self.raw_call(args)
 
     def raw_call(self, args: Iterable = ""):
         return self.run(self.instruction_str(args))
 
     def instruction_str(self, args: Iterable):
-        args_str = join_if_not_string(args)
+        """The one string given to ``run``; the items of a list are quoted in it.
+
+        >>> Command("rm").instruction_str("-r my dir")
+        'rm -r my dir'
+        >>> import shlex
+        >>> shlex.split(Command("rm").instruction_str(["-r", "my dir"]))
+        ['rm', '-r', 'my dir']
+        """
+        if isinstance(args, str):
+            args_str = args
+        else:
+            args_str = " ".join(map(_quote_item, args))
         return f"{self.command} {args_str}"
 
     # The class docstring stays reachable on the class (for doctest and ``help``),
