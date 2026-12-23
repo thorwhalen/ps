@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 1.3072504997253418,
-  "commit_message": "Merge 34f619b65ba86661b636990369ccb04c8bb3e7b4 into 3f3426e23e3265bd9f588a39707cb99add8047c0",
-  "commit_sha": "b35070b1b01a32acdde4108586db8ccdfc240946",
+  "collection_duration_seconds": 1.4651758670806885,
+  "commit_message": "The tree turns unreadable once the worker was seen, not after a time\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
+  "commit_sha": "34f619b65ba86661b636990369ccb04c8bb3e7b4",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -41,6 +41,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-23T17:44:23.423309Z",
+  "timestamp": "2026-12-23T17:44:25.221785Z",
   "workflow_status": {}
 }
