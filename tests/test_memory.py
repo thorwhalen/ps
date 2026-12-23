@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import sysconfig
 import time
 
 import pytest
@@ -80,9 +81,20 @@ def test_peak_footprint_keeps_a_peak_the_process_has_let_go():
         proc.wait()
 
 
+def _own_arguments(command):
+    """``command`` as far as it is ours: a macOS framework build of Python replaces the first."""
+    return command[1:] if sysconfig.get_config_var("PYTHONFRAMEWORK") else command
+
+
+def _made_up_env(**env):
+    """What a child of ours needs to start, and nothing of ours: a failure can print it."""
+    needed = {k: os.environ[k] for k in ("LD_LIBRARY_PATH",) if k in os.environ}
+    return {**needed, **env}
+
+
 @supported
 def test_process_table():
-    proc = _holder(1)
+    proc = _holder(1, env=_made_up_env(PS_MEMORY_MARK="disposable"))
     try:
         assert proc.pid in memory.all_pids()
         assert os.getpid() in memory.all_pids()
@@ -96,7 +108,7 @@ def test_process_table():
 
 @supported
 def test_environ_values_returns_only_the_keys_asked_for():
-    env = {**os.environ, "PS_MEMORY_MARK": "disposable", "PS_MEMORY_SECRET": "x"}
+    env = _made_up_env(PS_MEMORY_MARK="disposable", PS_MEMORY_SECRET="x")
     proc = _holder(1, env=env)
     try:
         assert memory.environ_values(proc.pid, ["PS_MEMORY_MARK", "ABSENT"]) == {
@@ -233,7 +245,7 @@ def test_arguments_near_the_kernels_limit_read_whole_or_not_at_all(below, may_be
         assert proc.stdout.readline().strip() == "ready"
         argv, environ = memory.argv(proc.pid), memory.environ_values(proc.pid, ["MARK"])
         if not (may_be_none and argv is None):
-            assert argv == command
+            assert _own_arguments(argv) == _own_arguments(command)
             assert environ == {"MARK": "m"}
     finally:
         proc.kill()
@@ -253,16 +265,13 @@ def test_a_linux_command_line_keeps_its_empty_arguments(raw, expected):
 @pytest.mark.parametrize("first", ["tool", ""])
 @pytest.mark.parametrize("extra", [[""], ["", "last"], ["", ""]])
 def test_argv_and_environ_of_a_process_with_empty_arguments(first, extra):
-    # Made up, because a failure prints it. With no path as its first argument, Python
-    # has to be told where its library is.
-    env = {"PS_MEMORY_MARK": "disposable", "PYTHONHOME": sys.base_prefix}
-    if "LD_LIBRARY_PATH" in os.environ:
-        env["LD_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH"]
+    # With no path as its first argument, Python has to be told where its library is.
+    env = _made_up_env(PS_MEMORY_MARK="disposable", PYTHONHOME=sys.base_prefix)
     command = [first, "-c", _HOLD, "1", *extra]
     proc = subprocess.Popen(command, executable=sys.executable, stdout=subprocess.PIPE, text=True, env=env)
     try:
         assert proc.stdout.readline().strip() == "ready"
-        assert memory.argv(proc.pid) == command
+        assert _own_arguments(memory.argv(proc.pid)) == _own_arguments(command)
         assert memory.environ_values(proc.pid, ["PS_MEMORY_MARK"]) == {
             "PS_MEMORY_MARK": "disposable"
         }
