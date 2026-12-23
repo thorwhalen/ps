@@ -241,8 +241,11 @@ def test_a_linux_command_line_keeps_its_empty_arguments(raw, expected):
 @pytest.mark.parametrize("first", ["tool", ""])
 @pytest.mark.parametrize("extra", [[""], ["", "last"], ["", ""]])
 def test_argv_and_environ_of_a_process_with_empty_arguments(first, extra):
-    # with no path as its first argument, Python has to be told where its library is
-    env = {**os.environ, "PS_MEMORY_MARK": "disposable", "PYTHONHOME": sys.base_prefix}
+    # Made up, because a failure prints it. With no path as its first argument, Python
+    # has to be told where its library is.
+    env = {"PS_MEMORY_MARK": "disposable", "PYTHONHOME": sys.base_prefix}
+    if "LD_LIBRARY_PATH" in os.environ:
+        env["LD_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH"]
     command = [first, "-c", _HOLD, "1", *extra]
     proc = subprocess.Popen(command, executable=sys.executable, stdout=subprocess.PIPE, text=True, env=env)
     try:
