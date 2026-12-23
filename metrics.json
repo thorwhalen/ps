@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 1.6529629230499268,
-  "commit_message": "Merge f4f0e8b737cce062a95e3c8d91664b837ba11472 into 3f3426e23e3265bd9f588a39707cb99add8047c0",
-  "commit_sha": "9ebf602a1ff7b858c9204275b21cf3d833271c4f",
+  "collection_duration_seconds": 1.1739513874053955,
+  "commit_message": "A warning made an error stops no kill in wait_and_reap\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
+  "commit_sha": "ad8634243d2a7e3c6fa6ab639c4886aa65d5248d",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -11,36 +11,36 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 138,
-      "comment_lines_ratio": 0.029218716917213637,
+      "comment_lines": 139,
+      "comment_lines_ratio": 0.029405542627459275,
       "docs_lines": 1099,
       "empty_lines": 793,
-      "empty_lines_ratio": 0.16790175735761168,
+      "empty_lines_ratio": 0.1677596784429871,
       "files_analyzed": 11,
-      "function_lines": 3413,
-      "function_lines_ratio": 0.7226339191192039,
-      "mean_lines_per_function": 16.023474178403756,
+      "function_lines": 3419,
+      "function_lines_ratio": 0.7232917283689444,
+      "mean_lines_per_function": 16.051643192488264,
       "num_classes": 21,
       "num_functions": 213,
       "pypi_version": "0.1.43",
-      "total_lines": 4723
+      "total_lines": 4727
     },
     "wily": {
-      "cyclomatic_avg": 3.1199226305609282,
+      "cyclomatic_avg": 3.1235521235521237,
       "files_analyzed": 28,
-      "maintainability_index": 49.23905556179521,
-      "total_loc": 8973
+      "maintainability_index": 49.17359028119324,
+      "total_loc": 9004
     },
     "workflow_status": {
       "last_run_status": "success",
-      "last_success_timestamp": "2026-12-23T17:14:19Z",
+      "last_success_timestamp": "2026-12-23T17:22:53Z",
       "recent_failure_count": 0,
-      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51391226526",
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51393052554",
       "total_runs_analyzed": 10
     }
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-23T17:22:46.466526Z",
+  "timestamp": "2026-12-23T17:27:02.128707Z",
   "workflow_status": {}
 }
