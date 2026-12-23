@@ -173,3 +173,64 @@ def test_proportional_is_ignored_where_there_is_no_smaps(monkeypatch):
     assert memory.footprint(os.getpid(), proportional=True) is None
 
 
+def _procargs(path, args, env, *, argc=None, align=8):
+    """A made-up KERN_PROCARGS2 buffer, laid out as the macOS kernel lays it out."""
+    head = path + b"\0"
+    head += b"\0" * (-len(head) % align)
+    count = len(args) if argc is None else argc
+    strings = b"".join(s + b"\0" for s in [*args, *env])
+    return count.to_bytes(4, sys.byteorder) + head + strings
+
+
+@pytest.mark.parametrize("path", [b"/bin/" + b"x" * n for n in range(1, 10)])
+@pytest.mark.parametrize(
+    "args",
+    [
+        [b"tool", b"--tools", b""],
+        [b"tool", b"", b"", b"last"],
+        [b"", b"-c"],
+        [b"", b""],
+        [b"tool"],
+        [],
+    ],
+)
+def test_procargs_are_counted_with_their_empty_strings(path, args):
+    raw = _procargs(path, args, [b"PS_MEMORY_MARK=a=b", b"", b"OTHER=1"])
+    got_args, got_env = memory._parse_procargs2(raw)
+    assert got_args == [a.decode() for a in args]
+    assert got_env == ["PS_MEMORY_MARK=a=b", "OTHER=1"]
+
+
+def test_procargs_of_a_32_bit_layout_and_of_a_cut_buffer():
+    raw = _procargs(b"/bin/xy", [b"tool", b"x"], [b"A=1"], align=4)
+    assert memory._parse_procargs2(raw) == (["tool", "x"], ["A=1"])
+    raw = _procargs(b"/bin/xyz", [b"tool", b"x"], [b"A=1"], align=4)
+    assert memory._parse_procargs2(raw) == (["tool", "x"], ["A=1"])
+    assert memory._parse_procargs2(b"\1\0") is None
+    assert memory._parse_procargs2(_procargs(b"/bin/x", [b"tool"], [], argc=5)) == (["tool"], [])
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [(b"", []), (b"tool\0", ["tool"]), (b"tool\0--tools\0\0", ["tool", "--tools", ""]),
+     (b"\0", [""]), (b"a title\0", ["a title"]), (b"cut", ["cut"])],
+)
+def test_a_linux_command_line_keeps_its_empty_arguments(raw, expected):
+    assert memory._nul_strings(raw) == expected
+
+
+@supported
+@pytest.mark.parametrize("extra", [[""], ["", "last"], ["", ""]])
+def test_argv_and_environ_of_a_process_with_empty_arguments(extra):
+    env = {"PS_MEMORY_MARK": "disposable", **os.environ}
+    command = [sys.executable, "-c", _HOLD, "1", *extra]
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, text=True, env=env)
+    try:
+        assert proc.stdout.readline().strip() == "ready"
+        assert memory.argv(proc.pid)[1:] == command[1:]
+        assert memory.environ_values(proc.pid, ["PS_MEMORY_MARK"]) == {
+            "PS_MEMORY_MARK": "disposable"
+        }
+    finally:
+        proc.kill()
+        proc.wait()
