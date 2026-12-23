@@ -1,0 +1,47 @@
+{
+  "collection_duration_seconds": 2.361415147781372,
+  "commit_message": "Merge 6c49e46251cb1b14cbcb6fc5fff71948ae541751 into 62aa2f28d25f2d79e337c84da7b88156d020fa0e",
+  "commit_sha": "a400d6fd0ae44433021cb1e58eb17ce6506f1e7c",
+  "metrics": {
+    "coverage": {
+      "branch_coverage": 0.0,
+      "error": "No coverage file found",
+      "line_coverage": 0.0,
+      "statements_covered": 0,
+      "statements_total": 0
+    },
+    "umpyre_stats": {
+      "comment_lines": 11129,
+      "comment_lines_ratio": 0.05356687315591623,
+      "docs_lines": 15965,
+      "empty_lines": 23700,
+      "empty_lines_ratio": 0.11407448052791937,
+      "files_analyzed": 526,
+      "function_lines": 75609,
+      "function_lines_ratio": 0.3639264724993863,
+      "mean_lines_per_function": 16.12476007677543,
+      "num_classes": 1276,
+      "num_functions": 4689,
+      "pypi_version": "0.1.39",
+      "total_lines": 207759
+    },
+    "wily": {
+      "cyclomatic_avg": 0.0,
+      "error": "wily report failed: Usage: wily report [OPTIONS] FILE [METRICS]...\nTry 'wily report --help' for help.\n\nError: Invalid value for '-f' / '--format': 'json' is not one of 'CONSOLE', 'HTML'.\n",
+      "files_analyzed": 0,
+      "maintainability_index": 0.0,
+      "total_loc": 0
+    },
+    "workflow_status": {
+      "last_run_status": "success",
+      "last_success_timestamp": "2026-12-23T02:50:53Z",
+      "recent_failure_count": 3,
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51231664059",
+      "total_runs_analyzed": 10
+    }
+  },
+  "python_version": "3.10",
+  "schema_version": "1.0",
+  "timestamp": "2026-12-23T02:51:33.527670Z",
+  "workflow_status": {}
+}
