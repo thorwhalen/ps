@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 3.522303819656372,
-  "commit_message": "Merge 38f2a7fe70858507caba1165f959e087c8790170 into 4e2c7a2eb76ddf382cafca77733e8a6dc88045d6",
-  "commit_sha": "b923447aba99dc03bb9c69c98ab9ba38c2f612da",
+  "collection_duration_seconds": 2.7482523918151855,
+  "commit_message": "State the limit of a rewritten title; test near the size limit",
+  "commit_sha": "13f4f6168028b5abb87f4d589590aeb4c471e546",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 11130,
-      "comment_lines_ratio": 0.05355286962546672,
-      "docs_lines": 15998,
-      "empty_lines": 23711,
-      "empty_lines_ratio": 0.1140873397744332,
-      "files_analyzed": 526,
-      "function_lines": 75672,
-      "function_lines_ratio": 0.3641017745101813,
-      "mean_lines_per_function": 16.131315284587508,
-      "num_classes": 1276,
-      "num_functions": 4691,
+      "comment_lines": 11511,
+      "comment_lines_ratio": 0.05377715487035739,
+      "docs_lines": 16898,
+      "empty_lines": 24748,
+      "empty_lines_ratio": 0.11561784629759402,
+      "files_analyzed": 537,
+      "function_lines": 79999,
+      "function_lines_ratio": 0.37373978042513434,
+      "mean_lines_per_function": 16.022231123573004,
+      "num_classes": 1337,
+      "num_functions": 4993,
       "pypi_version": "0.1.41",
-      "total_lines": 207832
+      "total_lines": 214050
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -34,14 +34,14 @@
     },
     "workflow_status": {
       "last_run_status": "success",
-      "last_success_timestamp": "2026-12-23T05:56:55Z",
+      "last_success_timestamp": "2026-12-23T06:09:09Z",
       "recent_failure_count": 0,
-      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51260635273",
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51262589960",
       "total_runs_analyzed": 10
     }
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-23T06:09:03.703663Z",
+  "timestamp": "2026-12-23T06:22:55.215291Z",
   "workflow_status": {}
 }

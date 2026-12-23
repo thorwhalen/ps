@@ -1,26 +1,26 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-23T06:09:03.703663Z
-commit_sha,b923447aba99dc03bb9c69c98ab9ba38c2f612da
-commit_message,Merge 38f2a7fe70858507caba1165f959e087c8790170 into 4e2c7a2eb76ddf382cafca77733e8a6dc88045d6
+timestamp,2026-12-23T06:22:55.215291Z
+commit_sha,13f4f6168028b5abb87f4d589590aeb4c471e546
+commit_message,State the limit of a rewritten title; test near the size limit
 python_version,3.10
-metrics.umpyre_stats.num_functions,4691
-metrics.umpyre_stats.num_classes,1276
-metrics.umpyre_stats.total_lines,207832
-metrics.umpyre_stats.empty_lines,23711
-metrics.umpyre_stats.comment_lines,11130
-metrics.umpyre_stats.docs_lines,15998
-metrics.umpyre_stats.function_lines,75672
-metrics.umpyre_stats.empty_lines_ratio,0.1140873397744332
-metrics.umpyre_stats.comment_lines_ratio,0.05355286962546672
-metrics.umpyre_stats.function_lines_ratio,0.3641017745101813
-metrics.umpyre_stats.mean_lines_per_function,16.131315284587508
-metrics.umpyre_stats.files_analyzed,526
+metrics.umpyre_stats.num_functions,4993
+metrics.umpyre_stats.num_classes,1337
+metrics.umpyre_stats.total_lines,214050
+metrics.umpyre_stats.empty_lines,24748
+metrics.umpyre_stats.comment_lines,11511
+metrics.umpyre_stats.docs_lines,16898
+metrics.umpyre_stats.function_lines,79999
+metrics.umpyre_stats.empty_lines_ratio,0.11561784629759402
+metrics.umpyre_stats.comment_lines_ratio,0.05377715487035739
+metrics.umpyre_stats.function_lines_ratio,0.37373978042513434
+metrics.umpyre_stats.mean_lines_per_function,16.022231123573004
+metrics.umpyre_stats.files_analyzed,537
 metrics.umpyre_stats.pypi_version,0.1.41
 metrics.workflow_status.last_run_status,success
-metrics.workflow_status.last_success_timestamp,2026-12-23T05:56:55Z
+metrics.workflow_status.last_success_timestamp,2026-12-23T06:09:09Z
 metrics.workflow_status.recent_failure_count,0
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51260635273
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51262589960
 metrics.workflow_status.total_runs_analyzed,10
 metrics.wily.cyclomatic_avg,0.0
 metrics.wily.maintainability_index,0.0
@@ -36,4 +36,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,3.522303819656372
+collection_duration_seconds,2.7482523918151855
