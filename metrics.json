@@ -1,5 +1,5 @@
 {
-  "collection_duration_seconds": 1.4651758670806885,
+  "collection_duration_seconds": 1.0160667896270752,
   "commit_message": "The tree turns unreadable once the worker was seen, not after a time\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
   "commit_sha": "34f619b65ba86661b636990369ccb04c8bb3e7b4",
   "metrics": {
@@ -41,6 +41,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-23T17:44:25.221785Z",
+  "timestamp": "2026-12-23T17:44:27.035755Z",
   "workflow_status": {}
 }
