@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 3.8671936988830566,
-  "commit_message": "argv and environ_values count empty arguments (#55)\n\n* argv and environ_values count empty arguments\n\n* A cut argument buffer reads as None\n\n* Test with a made-up environment only\n\n* State the limit of a rewritten title; test near the size limit",
-  "commit_sha": "6778676dd6573a783fd5f33593d2672f2750ee68",
+  "collection_duration_seconds": 2.923833131790161,
+  "commit_message": "Memory tests: made-up environments, and framework builds of Python\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
+  "commit_sha": "d84a6978461ce09255a382da2350dd5084a4c6dd",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 11130,
-      "comment_lines_ratio": 0.053551581287258766,
-      "docs_lines": 16003,
-      "empty_lines": 23711,
-      "empty_lines_ratio": 0.11408459513946025,
-      "files_analyzed": 526,
-      "function_lines": 75677,
-      "function_lines_ratio": 0.3641170725135563,
-      "mean_lines_per_function": 16.132381155403966,
-      "num_classes": 1276,
-      "num_functions": 4691,
-      "pypi_version": "0.1.41",
-      "total_lines": 207837
+      "comment_lines": 11511,
+      "comment_lines_ratio": 0.05377715487035739,
+      "docs_lines": 16898,
+      "empty_lines": 24748,
+      "empty_lines_ratio": 0.11561784629759402,
+      "files_analyzed": 537,
+      "function_lines": 79999,
+      "function_lines_ratio": 0.37373978042513434,
+      "mean_lines_per_function": 16.022231123573004,
+      "num_classes": 1337,
+      "num_functions": 4993,
+      "pypi_version": "0.1.42",
+      "total_lines": 214050
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -34,14 +34,14 @@
     },
     "workflow_status": {
       "last_run_status": "success",
-      "last_success_timestamp": "2026-12-23T06:23:10Z",
+      "last_success_timestamp": "2026-12-23T06:37:33Z",
       "recent_failure_count": 0,
-      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51264939931",
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51267475407",
       "total_runs_analyzed": 10
     }
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-23T06:36:07.822883Z",
+  "timestamp": "2026-12-23T12:47:42.408392Z",
   "workflow_status": {}
 }
