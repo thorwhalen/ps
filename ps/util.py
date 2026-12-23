@@ -3,6 +3,7 @@
 import functools
 import os
 import re
+from contextlib import suppress
 from math import isinf, isnan
 from shlex import quote as shlex_quote, split as shlex_split
 from subprocess import PIPE, Popen, TimeoutExpired
@@ -545,10 +546,11 @@ def wait_and_reap(process, *, timeout=None, interval=0.25):
     Limits: a descendant that starts and is orphaned within one ``interval`` is not
     seen (only its group, if it stayed in ``process``'s); a process whose start time
     cannot be read (another user's: one started through ``sudo``, say) is never killed
-    as a survivor. On Windows the tree is read from the process table, and below a
-    process only while its start time can be read; each survivor is terminated by
-    handle after its start time is checked again. There is no process group there to
-    reach orphans the watcher never saw.
+    as a survivor (a warning names one that was seen before). A warning also says when
+    the last reading of the tree failed. On Windows the tree is read from the process
+    table, and below a process only while its start time can be read; each survivor is
+    terminated by handle after its start time is checked again. There is no process
+    group there to reach orphans the watcher never saw.
 
     >>> import subprocess, sys
     >>> child = subprocess.Popen([sys.executable, "-c", "pass"], **NEW_PROCESS_GROUP)
@@ -563,32 +565,51 @@ def wait_and_reap(process, *, timeout=None, interval=0.25):
             f"interval should be a positive number of seconds. Got: {interval!r}"
         )
     seen = set()  # (pid, start time) pairs: a recycled pid is a new pair
+    unread = None  # why the last reading of the tree failed, if it did
     stop = threading.Event()
 
     def watch():
+        nonlocal unread
         while process.returncode is None:  # once reaped, its pid may be someone else's
             try:
                 for pid in descendants(process.pid):
                     started = _recorded_start_time(pid)
                     if started is not None:
                         seen.add((pid, started))
-            except Exception:  # noqa: BLE001 - a missed reading must not break the wait
-                pass
+                unread = None
+            except Exception as e:  # noqa: BLE001 - a missed reading must not break the wait
+                unread = e
             if stop.wait(interval):
                 return
 
     watcher = threading.Thread(target=watch, name="wait_and_reap", daemon=True)
-    watcher.start()
 
     def reap():
         stop.set()
-        watcher.join()
-        survivors = [(pid, t) for pid, t in seen if _recorded_start_time(pid) == t]
+        with suppress(RuntimeError):  # it never started
+            watcher.join()
+        now = {pid: _recorded_start_time(pid) for pid, _ in seen}
+        survivors = [(pid, t) for pid, t in seen if now[pid] == t]
         if survivors:
             _kill_survivors(survivors)
         kill_process_tree(process)  # orphans in its group; ``process`` if still alive
+        # not on Windows: there ``os.kill(pid, 0)`` is no question but a Ctrl-C
+        unsure = [
+            p for p, t in now.items() if t is None and os.name != "nt" and _pid_alive(p)
+        ]
+        if unread is not None:
+            warn(
+                f"Could not read what process {process.pid} started ({unread!r}): "
+                "a process in a session of its own may still be running"
+            )
+        if unsure:
+            warn(
+                f"Could not read when these processes started, so they were not killed: "
+                f"{unsure}. Process {process.pid} may have started them"
+            )
 
     try:
+        watcher.start()
         code = process.wait(timeout=timeout)
     except BaseException:  # a timeout, and Ctrl-C too: the child is in its own session
         kill_process_tree(process)

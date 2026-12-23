@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import time
+import warnings
 from contextlib import suppress
 
 import pytest
@@ -311,3 +312,74 @@ def test_the_group_of_an_uncollected_worker_is_still_killed(tmp_path, monkeypatc
             with suppress(OSError, ValueError):
                 os.kill(int(pid.read_text()), signal.SIGKILL)
                 os.waitpid(int(pid.read_text()), 0)
+
+
+def test_a_child_is_killed_when_no_watcher_can_be_started(monkeypatch):
+    import threading
+
+    def no_thread(self):
+        raise RuntimeError("can't start new thread")
+
+    child = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(60)"], **NEW_PROCESS_GROUP
+    )
+    monkeypatch.setattr(threading.Thread, "start", no_thread)
+    try:
+        with pytest.raises(RuntimeError, match="can't start new thread"):
+            wait_and_reap(child, timeout=30)
+        assert child.returncode is not None
+    finally:
+        child.kill()
+        child.wait()
+
+
+def _sleeper(seconds):
+    return subprocess.Popen(
+        [sys.executable, "-c", f"import time; time.sleep({seconds})"], **NEW_PROCESS_GROUP
+    )
+
+
+@pytest.mark.parametrize("recovers", [False, True])
+def test_a_tree_that_cannot_be_read_is_said(monkeypatch, recovers):
+    """One missed reading is made up for by the next: only the last one counts."""
+    real, calls = ps.util.descendants, []
+
+    def unreadable(pid=None):
+        calls.append(pid)
+        if recovers and len(calls) > 1:
+            return real(pid)
+        raise PermissionError("no process table")
+
+    monkeypatch.setattr(ps.util, "descendants", unreadable)
+    with warnings.catch_warnings(record=True) as said:
+        warnings.simplefilter("always")
+        assert wait_and_reap(_sleeper(0.5), timeout=30, interval=0.05) == 0
+    assert len(calls) > 1
+    said = [str(w.message) for w in said if "no process table" in str(w.message)]
+    assert len(said) == (0 if recovers else 1)
+
+
+def test_a_worker_whose_start_time_can_no_longer_be_read_is_named(
+    tmp_path, cleanup, monkeypatch
+):
+    child, pidfile = _start(tmp_path, "own", linger=1.0)
+    real = ps.util._recorded_start_time
+    monkeypatch.setattr(
+        ps.util,
+        "_recorded_start_time",
+        lambda pid: real(pid) if child.returncode is None else None,
+    )
+    with pytest.warns(UserWarning, match="when these processes started") as said:
+        assert wait_and_reap(child, timeout=30, interval=0.05) == 3
+    worker = _worker(pidfile)
+    cleanup.append(worker)
+    assert f"[{worker}]" in str(said[0].message)
+    assert _alive(worker)
+
+
+def test_a_worker_that_ended_by_itself_is_not_warned_about():
+    code = "import subprocess, sys; subprocess.run([sys.executable, '-c', 'import time; time.sleep(.4)'])"
+    child = subprocess.Popen([sys.executable, "-c", code], **NEW_PROCESS_GROUP)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert wait_and_reap(child, timeout=30, interval=0.05) == 0
