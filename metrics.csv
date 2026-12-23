@@ -1,6 +1,6 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-23T03:02:49.793062Z
+timestamp,2026-12-23T03:02:55.784083Z
 commit_sha,fc410e4728389da4bc234b305fe6c2d2dd6111d8
 commit_message,"Read /proc names cut inside a letter; kill the root when its tree cannot be read (#53)
 
@@ -11,18 +11,18 @@ the strict read raised, for every caller that scans the process table.
 
 * Warn when the tree below a killed process could not be read"
 python_version,3.10
-metrics.umpyre_stats.num_functions,4991
-metrics.umpyre_stats.num_classes,1337
-metrics.umpyre_stats.total_lines,214012
-metrics.umpyre_stats.empty_lines,24740
-metrics.umpyre_stats.comment_lines,11510
-metrics.umpyre_stats.docs_lines,16881
-metrics.umpyre_stats.function_lines,79969
-metrics.umpyre_stats.empty_lines_ratio,0.11560099433676617
-metrics.umpyre_stats.comment_lines_ratio,0.053782030914154344
-metrics.umpyre_stats.function_lines_ratio,0.37366596265629964
-metrics.umpyre_stats.mean_lines_per_function,16.02264075335604
-metrics.umpyre_stats.files_analyzed,537
+metrics.umpyre_stats.num_functions,4689
+metrics.umpyre_stats.num_classes,1276
+metrics.umpyre_stats.total_lines,207799
+metrics.umpyre_stats.empty_lines,23703
+metrics.umpyre_stats.comment_lines,11129
+metrics.umpyre_stats.docs_lines,15986
+metrics.umpyre_stats.function_lines,75647
+metrics.umpyre_stats.empty_lines_ratio,0.11406695893627977
+metrics.umpyre_stats.comment_lines_ratio,0.053556561869883876
+metrics.umpyre_stats.function_lines_ratio,0.3640392879657746
+metrics.umpyre_stats.mean_lines_per_function,16.132864150138623
+metrics.umpyre_stats.files_analyzed,526
 metrics.umpyre_stats.pypi_version,0.1.40
 metrics.workflow_status.last_run_status,success
 metrics.workflow_status.last_success_timestamp,2026-12-23T03:01:05Z
@@ -43,4 +43,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,2.546475648880005
+collection_duration_seconds,3.109624147415161

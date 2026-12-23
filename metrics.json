@@ -1,5 +1,5 @@
 {
-  "collection_duration_seconds": 2.546475648880005,
+  "collection_duration_seconds": 3.109624147415161,
   "commit_message": "Read /proc names cut inside a letter; kill the root when its tree cannot be read (#53)\n\n* Read /proc names cut inside a letter; kill the root when its tree cannot be read\n\nLinux keeps 15 bytes of a process name, which can split a multi-byte letter:\nthe strict read raised, for every caller that scans the process table.\n\n* Warn when the tree below a killed process could not be read",
   "commit_sha": "fc410e4728389da4bc234b305fe6c2d2dd6111d8",
   "metrics": {
@@ -11,19 +11,19 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 11510,
-      "comment_lines_ratio": 0.053782030914154344,
-      "docs_lines": 16881,
-      "empty_lines": 24740,
-      "empty_lines_ratio": 0.11560099433676617,
-      "files_analyzed": 537,
-      "function_lines": 79969,
-      "function_lines_ratio": 0.37366596265629964,
-      "mean_lines_per_function": 16.02264075335604,
-      "num_classes": 1337,
-      "num_functions": 4991,
+      "comment_lines": 11129,
+      "comment_lines_ratio": 0.053556561869883876,
+      "docs_lines": 15986,
+      "empty_lines": 23703,
+      "empty_lines_ratio": 0.11406695893627977,
+      "files_analyzed": 526,
+      "function_lines": 75647,
+      "function_lines_ratio": 0.3640392879657746,
+      "mean_lines_per_function": 16.132864150138623,
+      "num_classes": 1276,
+      "num_functions": 4689,
       "pypi_version": "0.1.40",
-      "total_lines": 214012
+      "total_lines": 207799
     },
     "wily": {
       "cyclomatic_avg": 0.0,
@@ -42,6 +42,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-23T03:02:49.793062Z",
+  "timestamp": "2026-12-23T03:02:55.784083Z",
   "workflow_status": {}
 }
