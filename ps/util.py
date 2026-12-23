@@ -300,13 +300,15 @@ def start_time(pid: int):
     return fields[19]  # field 22: starttime, in ticks
 
 
-def _linux_stat(pid: int) -> list:
+def _linux_stat(pid: int, *, proc="/proc") -> list:
     """``/proc/<pid>/stat`` from the state field on, or ``[]`` when unreadable."""
     try:
-        with open(f"/proc/{int(pid)}/stat") as f:
+        # Linux cuts the command name at 15 bytes, which can split a letter
+        with open(f"{proc}/{int(pid)}/stat", errors="replace") as f:
             stat = f.read()
     except OSError:
         return []
+    # the name may hold spaces and parentheses: the state follows the last ')'
     return stat[stat.rfind(")") + 2 :].split()
 
 
@@ -325,20 +327,14 @@ def _recorded_start_time(pid: int):
     return None
 
 
-def _linux_children_map() -> dict:
+def _linux_children_map(*, proc="/proc") -> dict:
     """Parent pid -> child pids, from one scan of ``/proc``."""
     tree = {}
-    for entry in os.listdir("/proc"):
+    for entry in os.listdir(proc):
         if not entry.isdigit():
             continue
-        try:
-            with open(f"/proc/{entry}/stat") as f:
-                stat = f.read()
-        except OSError:
-            continue  # exited while we looked
-        # the command name may hold spaces and parentheses: ppid follows the last ')'
-        fields = stat[stat.rfind(")") + 2 :].split()
-        if len(fields) > 1:
+        fields = _linux_stat(int(entry), proc=proc)
+        if len(fields) > 1:  # else it exited while we looked
             tree.setdefault(int(fields[1]), []).append(int(entry))
     return tree
 
@@ -492,7 +488,10 @@ def _kill_trees(roots) -> None:
     def tree():
         found = list(roots)
         for root in roots:
-            found += descendants(root)
+            try:
+                found += descendants(root)
+            except Exception:  # noqa: BLE001 - an unreadable tree must not spare the root
+                pass
         return [p for p in dict.fromkeys(found) if p != me]
 
     first = everything = tree()
