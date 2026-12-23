@@ -173,3 +173,99 @@ def test_proportional_is_ignored_where_there_is_no_smaps(monkeypatch):
     assert memory.footprint(os.getpid(), proportional=True) is None
 
 
+def _procargs(path, args, env, *, argc=None):
+    """A made-up KERN_PROCARGS2 buffer, laid out as the macOS kernel lays it out."""
+    head = path + b"\0"
+    head += b"\0" * (-len(head) % 8)
+    count = len(args) if argc is None else argc
+    strings = b"".join(s + b"\0" for s in [*args, *env])
+    return count.to_bytes(4, sys.byteorder) + head + strings
+
+
+@pytest.mark.parametrize("path", [b"/bin/" + b"x" * n for n in range(1, 10)])
+@pytest.mark.parametrize(
+    "args",
+    [
+        [b"tool", b"--tools", b""],
+        [b"tool", b"", b"", b"last"],
+        [b"", b"-c"],
+        [b"", b""],
+        [b"tool"],
+        [],
+    ],
+)
+def test_procargs_are_counted_with_their_empty_strings(path, args):
+    raw = _procargs(path, args, [b"PS_MEMORY_MARK=a=b", b"", b"OTHER=1"])
+    got_args, got_env = memory._parse_procargs2(raw)
+    assert got_args == [a.decode() for a in args]
+    assert got_env == ["PS_MEMORY_MARK=a=b", "OTHER=1"]
+
+
+def test_a_cut_buffer_is_not_read():
+    whole = _procargs(b"/bin/x", [b"tool", b"last"], [])
+    assert memory._parse_procargs2(whole) == (["tool", "last"], [])
+    assert memory._parse_procargs2(whole[:2]) is None
+    assert memory._parse_procargs2(_procargs(b"/bin/x", [b"tool"], [], argc=5)) is None
+    assert memory._parse_procargs2(b"\1\0\0\0" + b"x\0tool\0A=1\0") is None  # not padded
+
+
+def test_a_title_over_all_the_arguments_is_counted_on():
+    """A known limit, said in the docstrings: the buffer does not show the title's end."""
+    raw = _procargs(b"/bin/x", [b"a title longer than its arguments"], [b"MADE=up"], argc=2)
+    assert memory._parse_procargs2(raw) == (
+        ["a title longer than its arguments", "MADE=up"],
+        [],
+    )
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="the limit is macOS's")
+@pytest.mark.parametrize("below,may_be_none", [(4000, False), (300, True)])
+def test_arguments_near_the_kernels_limit_read_whole_or_not_at_all(below, may_be_none):
+    # 300 below, they fit an exec, but not beside the path and the rest of the buffer
+    room = os.sysconf("SC_ARG_MAX") - below
+    code = "import time; print('ready', flush=True); time.sleep(60)"
+    command = [sys.executable, "-c", code, "b" * room, "", "end"]
+    try:
+        proc = subprocess.Popen(command, stdout=subprocess.PIPE, text=True, env={"MARK": "m"})
+    except OSError:
+        pytest.skip("this system does not start a process with so long a command line")
+    try:
+        assert proc.stdout.readline().strip() == "ready"
+        argv, environ = memory.argv(proc.pid), memory.environ_values(proc.pid, ["MARK"])
+        if not (may_be_none and argv is None):
+            assert argv == command
+            assert environ == {"MARK": "m"}
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [(b"", []), (b"tool\0", ["tool"]), (b"tool\0--tools\0\0", ["tool", "--tools", ""]),
+     (b"\0", [""]), (b"a title\0", ["a title"]), (b"cut", ["cut"])],
+)
+def test_a_linux_command_line_keeps_its_empty_arguments(raw, expected):
+    assert memory._nul_strings(raw) == expected
+
+
+@supported
+@pytest.mark.parametrize("first", ["tool", ""])
+@pytest.mark.parametrize("extra", [[""], ["", "last"], ["", ""]])
+def test_argv_and_environ_of_a_process_with_empty_arguments(first, extra):
+    # Made up, because a failure prints it. With no path as its first argument, Python
+    # has to be told where its library is.
+    env = {"PS_MEMORY_MARK": "disposable", "PYTHONHOME": sys.base_prefix}
+    if "LD_LIBRARY_PATH" in os.environ:
+        env["LD_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH"]
+    command = [first, "-c", _HOLD, "1", *extra]
+    proc = subprocess.Popen(command, executable=sys.executable, stdout=subprocess.PIPE, text=True, env=env)
+    try:
+        assert proc.stdout.readline().strip() == "ready"
+        assert memory.argv(proc.pid) == command
+        assert memory.environ_values(proc.pid, ["PS_MEMORY_MARK"]) == {
+            "PS_MEMORY_MARK": "disposable"
+        }
+    finally:
+        proc.kill()
+        proc.wait()

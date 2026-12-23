@@ -231,11 +231,7 @@ _CTL_KERN, _KERN_ARGMAX, _KERN_PROCARGS2 = 1, 8, 49
 
 
 def _darwin_procargs(pid: int):
-    """``(argv, environ)`` of ``pid`` from ``KERN_PROCARGS2``, or ``None``.
-
-    The buffer is ``argc`` (int32), the executable path, NUL padding, the ``argc``
-    arguments, then the environment as ``KEY=value`` strings, each NUL-terminated.
-    """
+    """``(argv, environ)`` of ``pid`` from ``KERN_PROCARGS2``, or ``None``."""
     import ctypes
 
     argmax = _sysctl("kern.argmax", ctypes.c_int)
@@ -244,13 +240,47 @@ def _darwin_procargs(pid: int):
     mib = (ctypes.c_int * 3)(_CTL_KERN, _KERN_PROCARGS2, int(pid))
     if _libc().sysctl(mib, 3, buf, ctypes.byref(size), None, 0) != 0:
         return None
-    raw = buf.raw[: size.value]
+    if size.value >= len(buf):
+        return None  # too long for the kernel to hand over: it gives the end only
+    return _parse_procargs2(buf.raw[: size.value])
+
+
+#: The kernel pads the executable path with NULs up to a multiple of a pointer's size.
+_PROCARGS_ALIGN = 8
+
+
+def _parse_procargs2(raw: bytes):
+    """``(argv, environ)`` from a ``KERN_PROCARGS2`` buffer, or ``None`` if it is cut.
+
+    The buffer is ``argc`` (int32), the executable path, NUL padding, the ``argc``
+    arguments, then the environment as ``KEY=value`` strings, each NUL-terminated. An
+    argument may be empty, the first one too, so exactly the padding is skipped and
+    exactly ``argc`` strings are counted. (A process that joined its arguments into one
+    longer string has fewer than ``argc``: the count then goes on into the environment,
+    and the buffer does not show it.)
+
+    >>> raw = b"/bin/ab" + bytes(1) + b"tool" + bytes(1) + bytes(1) + b"KEY=value" + bytes(1)
+    >>> _parse_procargs2((2).to_bytes(4, sys.byteorder) + raw)
+    (['tool', ''], ['KEY=value'])
+    """
     if len(raw) < 4:
         return None
     argc = int.from_bytes(raw[:4], sys.byteorder)
-    parts = [p for p in raw[4:].split(b"\0") if p]  # executable path first
-    strings = [p.decode(errors="replace") for p in parts]
-    return strings[1 : 1 + argc], strings[1 + argc :]
+    path, _, rest = raw[4:].partition(b"\0")
+    padding = -(len(path) + 1) % _PROCARGS_ALIGN
+    strings = _nul_strings(rest[padding:])
+    if rest[:padding].strip(b"\0") or len(strings) < argc:
+        return None
+    return strings[:argc], [s for s in strings[argc:] if s]
+
+
+def _nul_strings(raw: bytes) -> list:
+    """The NUL-terminated strings of ``raw``, the empty ones included."""
+    if raw.endswith(b"\0"):
+        raw = raw[:-1]
+    elif not raw:
+        return []
+    return [s.decode(errors="replace") for s in raw.split(b"\0")]
 
 
 # ---- Linux ----------------------------------------------------------------------------
@@ -303,7 +333,7 @@ def _linux_procargs(pid: int, which: str) -> Optional[list]:
             raw = f.read()
     except OSError:
         return None
-    return [p.decode(errors="replace") for p in raw.split(b"\0") if p]
+    return _nul_strings(raw)
 
 
 # ---- the interface --------------------------------------------------------------------
@@ -430,7 +460,15 @@ def process_name(pid: int) -> Optional[str]:
 
 
 def argv(pid: int) -> Optional[list]:
-    """The command line of process ``pid`` as a list, or ``None`` if it cannot be read."""
+    """The command line of process ``pid`` as a list, or ``None`` if it cannot be read.
+
+    Empty arguments are kept. (A process that rewrote its own command line to a shorter
+    title can therefore show empty strings after it.) On macOS a command line and
+    environment of about 1 MB together cannot be read, and after a process has written a
+    title over all of its arguments, nothing tells where they ended: entries of its
+    environment can follow the title. So do not log the ``argv`` of a process you did not
+    start.
+    """
     if _DARWIN:
         got = _darwin_procargs(pid)
         return got[0] if got else None
