@@ -1,5 +1,5 @@
 {
-  "collection_duration_seconds": 1.5300629138946533,
+  "collection_duration_seconds": 1.5021064281463623,
   "commit_message": "Ask macOS for zombies too, and keep the timeout under -W error\n\nAn ended child that nobody collected read as \"start time unknown\" on\nmacOS, so an ordinary run would have warned about it. A warning made an\nerror no longer replaces the exception that ended the wait.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
   "commit_sha": "f4f0e8b737cce062a95e3c8d91664b837ba11472",
   "metrics": {
@@ -41,6 +41,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-23T17:22:36.448928Z",
+  "timestamp": "2026-12-23T17:22:39.137014Z",
   "workflow_status": {}
 }

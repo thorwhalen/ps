@@ -1,6 +1,6 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-23T17:22:36.448928Z
+timestamp,2026-12-23T17:22:39.137014Z
 commit_sha,f4f0e8b737cce062a95e3c8d91664b837ba11472
 commit_message,"Ask macOS for zombies too, and keep the timeout under -W error
 
@@ -37,4 +37,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,1.5300629138946533
+collection_duration_seconds,1.5021064281463623
