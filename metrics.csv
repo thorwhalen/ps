@@ -1,43 +1,40 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-23T17:14:12.461318Z
-commit_sha,b6b17a83ee7fa629dec7a8bab53f809b8def6658
-commit_message,"wait_and_reap kills when no watcher starts, and says what it could not read
+timestamp,2026-12-23T17:22:36.448928Z
+commit_sha,f4f0e8b737cce062a95e3c8d91664b837ba11472
+commit_message,"Ask macOS for zombies too, and keep the timeout under -W error
 
-When no thread could be started the call raised and left the process
-running. It is now killed, as for any other failure of the wait. A process
-tree whose last reading failed, and a survivor whose start time can no
-longer be read, are warned about.
-
-Closes #54
+An ended child that nobody collected read as ""start time unknown"" on
+macOS, so an ordinary run would have warned about it. A warning made an
+error no longer replaces the exception that ended the wait.
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 python_version,3.10
 metrics.umpyre_stats.num_functions,213
 metrics.umpyre_stats.num_classes,21
-metrics.umpyre_stats.total_lines,4718
+metrics.umpyre_stats.total_lines,4723
 metrics.umpyre_stats.empty_lines,793
 metrics.umpyre_stats.comment_lines,138
 metrics.umpyre_stats.docs_lines,1099
-metrics.umpyre_stats.function_lines,3408
-metrics.umpyre_stats.empty_lines_ratio,0.16807969478592624
-metrics.umpyre_stats.comment_lines_ratio,0.029249682068673167
-metrics.umpyre_stats.function_lines_ratio,0.7223399745654938
-metrics.umpyre_stats.mean_lines_per_function,16.0
+metrics.umpyre_stats.function_lines,3413
+metrics.umpyre_stats.empty_lines_ratio,0.16790175735761168
+metrics.umpyre_stats.comment_lines_ratio,0.029218716917213637
+metrics.umpyre_stats.function_lines_ratio,0.7226339191192039
+metrics.umpyre_stats.mean_lines_per_function,16.023474178403756
 metrics.umpyre_stats.files_analyzed,11
 metrics.umpyre_stats.pypi_version,0.1.43
 metrics.workflow_status.last_run_status,success
-metrics.workflow_status.last_success_timestamp,2026-12-23T12:54:08Z
+metrics.workflow_status.last_success_timestamp,2026-12-23T17:14:19Z
 metrics.workflow_status.recent_failure_count,0
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51337042546
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51391226526
 metrics.workflow_status.total_runs_analyzed,10
-metrics.wily.cyclomatic_avg,3.122330097087379
-metrics.wily.maintainability_index,49.28331945072638
-metrics.wily.total_loc,8938
+metrics.wily.cyclomatic_avg,3.1199226305609282
+metrics.wily.maintainability_index,49.23905556179521
+metrics.wily.total_loc,8973
 metrics.wily.files_analyzed,28
 metrics.coverage.line_coverage,0.0
 metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,1.0856201648712158
+collection_duration_seconds,1.5300629138946533
