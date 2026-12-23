@@ -255,7 +255,9 @@ def _parse_procargs2(raw: bytes):
     The buffer is ``argc`` (int32), the executable path, NUL padding, the ``argc``
     arguments, then the environment as ``KEY=value`` strings, each NUL-terminated. An
     argument may be empty, the first one too, so exactly the padding is skipped and
-    exactly ``argc`` strings are counted.
+    exactly ``argc`` strings are counted. (A process that joined its arguments into one
+    longer string has fewer than ``argc``: the count then goes on into the environment,
+    and the buffer does not show it.)
 
     >>> raw = b"/bin/ab" + bytes(1) + b"tool" + bytes(1) + bytes(1) + b"KEY=value" + bytes(1)
     >>> _parse_procargs2((2).to_bytes(4, sys.byteorder) + raw)
@@ -462,7 +464,10 @@ def argv(pid: int) -> Optional[list]:
 
     Empty arguments are kept. (A process that rewrote its own command line to a shorter
     title can therefore show empty strings after it.) On macOS a command line and
-    environment of about 1 MB together cannot be read.
+    environment of about 1 MB together cannot be read, and after a process has written a
+    title over all of its arguments, nothing tells where they ended: entries of its
+    environment can follow the title. So do not log the ``argv`` of a process you did not
+    start.
     """
     if _DARWIN:
         got = _darwin_procargs(pid)

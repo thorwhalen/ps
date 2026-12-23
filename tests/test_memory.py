@@ -209,10 +209,20 @@ def test_a_cut_buffer_is_not_read():
     assert memory._parse_procargs2(b"\1\0\0\0" + b"x\0tool\0A=1\0") is None  # not padded
 
 
+def test_a_title_over_all_the_arguments_is_counted_on():
+    """A known limit, said in the docstrings: the buffer does not show the title's end."""
+    raw = _procargs(b"/bin/x", [b"a title longer than its arguments"], [b"MADE=up"], argc=2)
+    assert memory._parse_procargs2(raw) == (
+        ["a title longer than its arguments", "MADE=up"],
+        [],
+    )
+
+
 @pytest.mark.skipif(sys.platform != "darwin", reason="the limit is macOS's")
-def test_arguments_too_long_for_the_kernel_to_hand_over_read_as_none():
-    limit = os.sysconf("SC_ARG_MAX")
-    room = limit - 300  # the arguments fit an exec, but not beside the path and the rest
+@pytest.mark.parametrize("below,may_be_none", [(4000, False), (300, True)])
+def test_arguments_near_the_kernels_limit_read_whole_or_not_at_all(below, may_be_none):
+    # 300 below, they fit an exec, but not beside the path and the rest of the buffer
+    room = os.sysconf("SC_ARG_MAX") - below
     code = "import time; print('ready', flush=True); time.sleep(60)"
     command = [sys.executable, "-c", code, "b" * room, "", "end"]
     try:
@@ -221,8 +231,10 @@ def test_arguments_too_long_for_the_kernel_to_hand_over_read_as_none():
         pytest.skip("this system does not start a process with so long a command line")
     try:
         assert proc.stdout.readline().strip() == "ready"
-        assert memory.argv(proc.pid) in (None, command)
-        assert memory.environ_values(proc.pid, ["MARK"]) in (None, {"MARK": "m"})
+        argv, environ = memory.argv(proc.pid), memory.environ_values(proc.pid, ["MARK"])
+        if not (may_be_none and argv is None):
+            assert argv == command
+            assert environ == {"MARK": "m"}
     finally:
         proc.kill()
         proc.wait()
