@@ -1,8 +1,39 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-23T17:44:37.007377Z
-commit_sha,b35070b1b01a32acdde4108586db8ccdfc240946
-commit_message,Merge 34f619b65ba86661b636990369ccb04c8bb3e7b4 into 3f3426e23e3265bd9f588a39707cb99add8047c0
+timestamp,2026-12-23T17:47:50.169844Z
+commit_sha,fb30bddf53da8b71a890e7c610ab89bb5bb2156f
+commit_message,"wait_and_reap kills when no watcher starts, and says what it could not read (#58)
+
+* wait_and_reap kills when no watcher starts, and says what it could not read
+
+When no thread could be started the call raised and left the process
+running. It is now killed, as for any other failure of the wait. A process
+tree whose last reading failed, and a survivor whose start time can no
+longer be read, are warned about.
+
+Closes #54
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+
+* Ask macOS for zombies too, and keep the timeout under -W error
+
+An ended child that nobody collected read as ""start time unknown"" on
+macOS, so an ordinary run would have warned about it. A warning made an
+error no longer replaces the exception that ended the wait.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+
+* A warning made an error stops no kill in wait_and_reap
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+
+* The tree turns unreadable once the worker was seen, not after a time
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.6 <noreply@anthropic.com>"
 python_version,3.10
 metrics.umpyre_stats.num_functions,213
 metrics.umpyre_stats.num_classes,21
@@ -18,9 +49,9 @@ metrics.umpyre_stats.mean_lines_per_function,16.051643192488264
 metrics.umpyre_stats.files_analyzed,11
 metrics.umpyre_stats.pypi_version,0.1.43
 metrics.workflow_status.last_run_status,success
-metrics.workflow_status.last_success_timestamp,2026-12-23T17:27:10Z
+metrics.workflow_status.last_success_timestamp,2026-12-23T17:44:44Z
 metrics.workflow_status.recent_failure_count,0
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51393999140
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/51397550675
 metrics.workflow_status.total_runs_analyzed,10
 metrics.wily.cyclomatic_avg,3.1235521235521237
 metrics.wily.maintainability_index,49.172313643130614
@@ -31,4 +62,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,1.12357759475708
+collection_duration_seconds,1.0928301811218262

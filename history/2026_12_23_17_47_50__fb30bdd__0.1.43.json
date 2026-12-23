@@ -1,0 +1,46 @@
+{
+  "collection_duration_seconds": 1.0928301811218262,
+  "commit_message": "wait_and_reap kills when no watcher starts, and says what it could not read (#58)\n\n* wait_and_reap kills when no watcher starts, and says what it could not read\n\nWhen no thread could be started the call raised and left the process\nrunning. It is now killed, as for any other failure of the wait. A process\ntree whose last reading failed, and a survivor whose start time can no\nlonger be read, are warned about.\n\nCloses #54\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\n\n* Ask macOS for zombies too, and keep the timeout under -W error\n\nAn ended child that nobody collected read as \"start time unknown\" on\nmacOS, so an ordinary run would have warned about it. A warning made an\nerror no longer replaces the exception that ended the wait.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\n\n* A warning made an error stops no kill in wait_and_reap\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\n\n* The tree turns unreadable once the worker was seen, not after a time\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\n\n---------\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+  "commit_sha": "fb30bddf53da8b71a890e7c610ab89bb5bb2156f",
+  "metrics": {
+    "coverage": {
+      "branch_coverage": 0.0,
+      "error": "No coverage file found",
+      "line_coverage": 0.0,
+      "statements_covered": 0,
+      "statements_total": 0
+    },
+    "umpyre_stats": {
+      "comment_lines": 139,
+      "comment_lines_ratio": 0.029405542627459275,
+      "docs_lines": 1099,
+      "empty_lines": 793,
+      "empty_lines_ratio": 0.1677596784429871,
+      "files_analyzed": 11,
+      "function_lines": 3419,
+      "function_lines_ratio": 0.7232917283689444,
+      "mean_lines_per_function": 16.051643192488264,
+      "num_classes": 21,
+      "num_functions": 213,
+      "pypi_version": "0.1.43",
+      "total_lines": 4727
+    },
+    "wily": {
+      "cyclomatic_avg": 3.1235521235521237,
+      "files_analyzed": 28,
+      "maintainability_index": 49.172313643130614,
+      "total_loc": 9006
+    },
+    "workflow_status": {
+      "last_run_status": "success",
+      "last_success_timestamp": "2026-12-23T17:44:44Z",
+      "recent_failure_count": 0,
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/51397550675",
+      "total_runs_analyzed": 10
+    }
+  },
+  "python_version": "3.10",
+  "schema_version": "1.0",
+  "timestamp": "2026-12-23T17:47:50.169844Z",
+  "workflow_status": {}
+}
