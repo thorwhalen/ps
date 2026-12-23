@@ -23,6 +23,12 @@ drwxr-xr-x@  17 Thor.Whalen  staff        544 Mar  8  2022 ..
 ...
 ```
 
+A string is split as your shell would split it. The items of a list reach the command as they are, spaces, quotes and `*` included, so do not quote them yourself:
+
+```
+>>> c.ls(['-la', 'my folder'])
+```
+
 A `Commands` instance is also a `Mapping`, so you can do things like:
 <!-- wads-docs: skip depends on reader state or machine-specific output -->
 ```python
