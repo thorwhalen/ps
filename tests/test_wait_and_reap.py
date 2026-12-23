@@ -385,19 +385,46 @@ def test_a_worker_that_ended_by_itself_is_not_warned_about():
         assert wait_and_reap(child, timeout=30, interval=0.05) == 0
 
 
-def test_a_warning_made_an_error_does_not_hide_the_timeout(monkeypatch):
-    def unreadable(pid=None):
-        raise PermissionError("no process table")
+@pytest.mark.parametrize("linger", [120, 1.0], ids=["timeout", "ends by itself"])
+def test_a_warning_made_an_error_stops_no_kill(tmp_path, cleanup, monkeypatch, linger):
+    """The tree is read while the child runs, and cannot be when it is time to kill."""
+    child, pidfile = _start(tmp_path, "own", linger=linger)
+    _wait_for(pidfile)
+    worker = _worker(pidfile)
+    cleanup.append(worker)
+    real, end = ps.util.descendants, time.monotonic() + 0.4
 
-    child = _sleeper(60)
+    def unreadable_later(pid=None):
+        if time.monotonic() > end:
+            raise PermissionError("no process table")
+        return real(pid)
+
+    monkeypatch.setattr(ps.util, "descendants", unreadable_later)
+    timed_out = linger > 100
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        # the kill reads the tree too, and has a warning of its own
-        monkeypatch.setattr(ps.util, "_kill_trees", lambda roots: None)
-        monkeypatch.setattr(ps.util, "descendants", unreadable)
-        with pytest.raises(subprocess.TimeoutExpired):
-            wait_and_reap(child, timeout=0.3, interval=0.05)
+        with pytest.raises(subprocess.TimeoutExpired if timed_out else UserWarning):
+            wait_and_reap(child, timeout=0.6 if timed_out else 30, interval=0.05)
     assert child.returncode is not None
+    assert _gone_soon(worker)
+
+
+def test_an_orphan_of_the_group_is_killed_though_a_survivors_warning_is_an_error(
+    tmp_path, cleanup, monkeypatch
+):
+    child, pidfile = _start(tmp_path, "group", linger=0.5)
+    _wait_for(pidfile)
+    cleanup.append(_worker(pidfile))
+    # the watcher never saw the orphan; what it did see cannot be killed quietly
+    monkeypatch.setattr(ps.util, "descendants", lambda pid=None: [os.getpid()])
+
+    def warns(survivors):
+        raise UserWarning("made an error")
+
+    monkeypatch.setattr(ps.util, "_kill_survivors", warns)
+    with pytest.raises(UserWarning):
+        wait_and_reap(child, timeout=30, interval=0.05)
+    assert _gone_soon(_worker(pidfile))
 
 
 def test_on_macos_only_the_reaper_asks_for_zombies(monkeypatch):

@@ -594,9 +594,11 @@ def wait_and_reap(process, *, timeout=None, interval=0.25):
             watcher.join()
         now = {pid: _recorded_start_time(pid) for pid, _ in seen}
         survivors = [(pid, t) for pid, t in seen if now[pid] == t]
-        if survivors:
-            _kill_survivors(survivors)
-        kill_process_tree(process)  # orphans in its group; ``process`` if still alive
+        try:
+            if survivors:
+                _kill_survivors(survivors)
+        finally:  # its warning may have been made an error
+            kill_process_tree(process)  # orphans in its group; ``process`` if alive
         # not on Windows: there ``os.kill(pid, 0)`` is no question but a Ctrl-C
         unsure = [
             p for p, t in now.items() if t is None and os.name != "nt" and _pid_alive(p)
@@ -616,12 +618,14 @@ def wait_and_reap(process, *, timeout=None, interval=0.25):
         watcher.start()
         code = process.wait(timeout=timeout)
     except BaseException:  # a timeout, and Ctrl-C too: the child is in its own session
-        kill_process_tree(process)
+        # a warning made an error must not hide why the wait ended, nor stop the clean-up
+        with suppress(Warning):
+            kill_process_tree(process)
         try:
             process.wait(timeout=_REAP_TIMEOUT)
         except TimeoutExpired:  # stuck in the kernel: leave it, the kill is sent
             pass
-        with suppress(Warning):  # one made an error must not hide why the wait ended
+        with suppress(Warning):
             reap()
         raise
     reap()
