@@ -240,6 +240,8 @@ def _darwin_procargs(pid: int):
     mib = (ctypes.c_int * 3)(_CTL_KERN, _KERN_PROCARGS2, int(pid))
     if _libc().sysctl(mib, 3, buf, ctypes.byref(size), None, 0) != 0:
         return None
+    if size.value >= len(buf):
+        return None  # too long for the kernel to hand over: it gives the end only
     return _parse_procargs2(buf.raw[: size.value])
 
 
@@ -248,7 +250,7 @@ _PROCARGS_ALIGN = 8
 
 
 def _parse_procargs2(raw: bytes):
-    """``(argv, environ)`` from a ``KERN_PROCARGS2`` buffer, or ``None`` if it has no count.
+    """``(argv, environ)`` from a ``KERN_PROCARGS2`` buffer, or ``None`` if it is cut.
 
     The buffer is ``argc`` (int32), the executable path, NUL padding, the ``argc``
     arguments, then the environment as ``KEY=value`` strings, each NUL-terminated. An
@@ -264,11 +266,9 @@ def _parse_procargs2(raw: bytes):
     argc = int.from_bytes(raw[:4], sys.byteorder)
     path, _, rest = raw[4:].partition(b"\0")
     padding = -(len(path) + 1) % _PROCARGS_ALIGN
-    if rest[:padding].strip(b"\0"):  # a shorter padding (a 32-bit process)
-        rest = rest.lstrip(b"\0")
-    else:
-        rest = rest[padding:]
-    strings = _nul_strings(rest)
+    strings = _nul_strings(rest[padding:])
+    if rest[:padding].strip(b"\0") or len(strings) < argc:
+        return None
     return strings[:argc], [s for s in strings[argc:] if s]
 
 
@@ -460,8 +460,9 @@ def process_name(pid: int) -> Optional[str]:
 def argv(pid: int) -> Optional[list]:
     """The command line of process ``pid`` as a list, or ``None`` if it cannot be read.
 
-    Empty arguments are kept. (On Linux a process that rewrote its own command line to
-    a shorter title can therefore show empty strings after it.)
+    Empty arguments are kept. (A process that rewrote its own command line to a shorter
+    title can therefore show empty strings after it.) On macOS a command line and
+    environment of about 1 MB together cannot be read.
     """
     if _DARWIN:
         got = _darwin_procargs(pid)

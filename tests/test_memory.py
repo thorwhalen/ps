@@ -173,10 +173,10 @@ def test_proportional_is_ignored_where_there_is_no_smaps(monkeypatch):
     assert memory.footprint(os.getpid(), proportional=True) is None
 
 
-def _procargs(path, args, env, *, argc=None, align=8):
+def _procargs(path, args, env, *, argc=None):
     """A made-up KERN_PROCARGS2 buffer, laid out as the macOS kernel lays it out."""
     head = path + b"\0"
-    head += b"\0" * (-len(head) % align)
+    head += b"\0" * (-len(head) % 8)
     count = len(args) if argc is None else argc
     strings = b"".join(s + b"\0" for s in [*args, *env])
     return count.to_bytes(4, sys.byteorder) + head + strings
@@ -201,13 +201,31 @@ def test_procargs_are_counted_with_their_empty_strings(path, args):
     assert got_env == ["PS_MEMORY_MARK=a=b", "OTHER=1"]
 
 
-def test_procargs_of_a_32_bit_layout_and_of_a_cut_buffer():
-    raw = _procargs(b"/bin/xy", [b"tool", b"x"], [b"A=1"], align=4)
-    assert memory._parse_procargs2(raw) == (["tool", "x"], ["A=1"])
-    raw = _procargs(b"/bin/xyz", [b"tool", b"x"], [b"A=1"], align=4)
-    assert memory._parse_procargs2(raw) == (["tool", "x"], ["A=1"])
-    assert memory._parse_procargs2(b"\1\0") is None
-    assert memory._parse_procargs2(_procargs(b"/bin/x", [b"tool"], [], argc=5)) == (["tool"], [])
+def test_a_cut_buffer_is_not_read():
+    whole = _procargs(b"/bin/x", [b"tool", b"last"], [])
+    assert memory._parse_procargs2(whole) == (["tool", "last"], [])
+    assert memory._parse_procargs2(whole[:2]) is None
+    assert memory._parse_procargs2(_procargs(b"/bin/x", [b"tool"], [], argc=5)) is None
+    assert memory._parse_procargs2(b"\1\0\0\0" + b"x\0tool\0A=1\0") is None  # not padded
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="the limit is macOS's")
+def test_arguments_too_long_for_the_kernel_to_hand_over_read_as_none():
+    limit = os.sysconf("SC_ARG_MAX")
+    room = limit - 300  # the arguments fit an exec, but not beside the path and the rest
+    code = "import time; print('ready', flush=True); time.sleep(60)"
+    command = [sys.executable, "-c", code, "b" * room, "", "end"]
+    try:
+        proc = subprocess.Popen(command, stdout=subprocess.PIPE, text=True, env={"MARK": "m"})
+    except OSError:
+        pytest.skip("this system does not start a process with so long a command line")
+    try:
+        assert proc.stdout.readline().strip() == "ready"
+        assert memory.argv(proc.pid) in (None, command)
+        assert memory.environ_values(proc.pid, ["MARK"]) in (None, {"MARK": "m"})
+    finally:
+        proc.kill()
+        proc.wait()
 
 
 @pytest.mark.parametrize(
@@ -220,14 +238,16 @@ def test_a_linux_command_line_keeps_its_empty_arguments(raw, expected):
 
 
 @supported
+@pytest.mark.parametrize("first", ["tool", ""])
 @pytest.mark.parametrize("extra", [[""], ["", "last"], ["", ""]])
-def test_argv_and_environ_of_a_process_with_empty_arguments(extra):
-    env = {"PS_MEMORY_MARK": "disposable", **os.environ}
-    command = [sys.executable, "-c", _HOLD, "1", *extra]
-    proc = subprocess.Popen(command, stdout=subprocess.PIPE, text=True, env=env)
+def test_argv_and_environ_of_a_process_with_empty_arguments(first, extra):
+    # with no path as its first argument, Python has to be told where its library is
+    env = {**os.environ, "PS_MEMORY_MARK": "disposable", "PYTHONHOME": sys.base_prefix}
+    command = [first, "-c", _HOLD, "1", *extra]
+    proc = subprocess.Popen(command, executable=sys.executable, stdout=subprocess.PIPE, text=True, env=env)
     try:
         assert proc.stdout.readline().strip() == "ready"
-        assert memory.argv(proc.pid)[1:] == command[1:]
+        assert memory.argv(proc.pid) == command
         assert memory.environ_values(proc.pid, ["PS_MEMORY_MARK"]) == {
             "PS_MEMORY_MARK": "disposable"
         }
