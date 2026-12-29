@@ -57,7 +57,8 @@ How a worker behaves:
 - The environment is the host's (``PATH`` included) minus ``PYTHONPATH``,
   ``PYTHONHOME`` and ``VIRTUAL_ENV``, plus ``env=``. The default working directory is
   an empty folder, so nothing shadows the environment's imports.
-- A failed request leaves the worker serving; a failed ``load`` stops it; an
+- A failed request leaves the worker serving, also one whose result is not JSON (a
+  ``Path``, a numpy number: convert it in the adapter); a failed ``load`` stops it; an
   interrupted or garbled exchange kills it (a stale reply must never be read by the
   next call), and the next call starts a fresh one. :meth:`Worker.close` waits for a
   call in flight; :meth:`Worker.kill` does not, and is what runs at interpreter exit.
@@ -90,7 +91,7 @@ voxy (``voxy.envs``, ``voxy.worker``, ``voxy/workers/serve.py``):
   (``log_path=`` is ``stderr=``); ``.call(op, **kw)``, ``.running``, ``.close()`` same.
 - ``GitSource``, ``ensure_git_source(source, name, rootdir=)`` (voxy#123) ->
   :class:`GitSource`, :func:`ensure_git_source` with ``path=git_source_dir(...)``;
-  its ``_dir_lock`` -> a private ``_dir_lock``.
+  its ``_dir_lock`` -> a private ``_file_lock``.
 - ``python -m voxy setup [backend ...]`` -> :func:`cli` (``build``).
 - ``WorkerError``, ``LOG_TAIL_CHARS`` -> same names; ``workers/serve.py`` ->
   :func:`serve_adapter` (its torch thread cap moves into the adapters' ``load``).
@@ -118,6 +119,7 @@ import threading
 import warnings
 import time
 import traceback
+import uuid
 import weakref
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -373,27 +375,6 @@ def _rmtree(path: Path) -> None:
             shutil.rmtree(path, onerror=clear_and_retry)
 
 
-@contextmanager
-def _dir_lock(path: Path, *, timeout_s: float):
-    """Hold the lock ``path`` (a folder, made atomically) for the block, waiting up to ``timeout_s``."""
-    deadline = time.monotonic() + timeout_s
-    while True:
-        try:
-            path.mkdir()
-            break
-        except FileExistsError:
-            if time.monotonic() >= deadline:
-                raise TimeoutError(
-                    f"{path} has been held for over {timeout_s:.0f} s; if no process "
-                    "is fetching, delete it"
-                ) from None
-            time.sleep(_LOCK_POLL_S)
-    try:
-        yield
-    finally:
-        shutil.rmtree(path, ignore_errors=True)
-
-
 #: errno values that mean "another process holds the lock" (anything else is an error).
 _CONTENTION = {errno.EWOULDBLOCK, errno.EAGAIN, errno.EACCES, errno.EDEADLK}
 
@@ -514,8 +495,8 @@ def _file_lock(
     """Hold an OS lock on the file ``path`` for the block, waiting up to ``timeout_s``.
 
     The kernel releases the lock when its holder dies (killed, out of memory), so
-    there is never a stale lock to break: unlike :func:`_dir_lock`, a holder that
-    crashed cannot block anyone. The (empty) file stays; only its lock matters.
+    there is never a stale lock to break: a holder that crashed cannot block anyone.
+    The (empty) file stays; only its lock matters.
     Deleting it while it is held lets the next caller lock a new file beside the
     holder: do not delete lock files of a running build.
     ``on_wait`` is called once, when the lock is found held. Threads of this process
@@ -588,11 +569,13 @@ def ensure_git_source(
 ) -> Path:
     """Check ``source`` out into ``path`` once (that commit only, no history); return ``path``, checked.
 
-    The fetch holds a lock (``<path>.lock``: another process fetching the same source
-    waits), goes into ``<path>.partial`` (an interrupted one starts afresh), and is
-    renamed into place once verified. A server that refuses to send one commit by
-    its SHA gets a blobless fetch of its branches and tags instead. A checkout
-    already at ``path`` is verified (:func:`check_git_source`), never replaced.
+    The fetch holds an OS lock on ``<path>.fetch-lock`` (a file that stays: another
+    process fetching the same source waits, and the lock of one that died is free), goes
+    into a folder of its own, ``<path>.partial-<8 hex digits>``, and is renamed into place
+    once verified. What an interrupted fetch left is removed; a git command that outlived
+    it cannot touch the new one. A server that refuses to send one commit by its SHA gets a
+    blobless fetch of its branches and tags instead. A checkout already at ``path`` is
+    verified (:func:`check_git_source`), never replaced.
 
     Args:
         source: The repository and commit.
@@ -605,15 +588,31 @@ def ensure_git_source(
     log = log or _log_to_stderr
     if not path.is_dir():
         path.parent.mkdir(parents=True, exist_ok=True)
-        with _dir_lock(path.with_name(path.name + ".lock"), timeout_s=lock_timeout_s):
+        # not "<path>.lock": an older version may have left a folder of that name
+        lock = path.with_name(path.name + ".fetch-lock")
+        wait = lambda: log(f"Waiting for another process fetching {path} (lock {lock})")  # noqa: E731
+        with _file_lock(lock, timeout_s=lock_timeout_s, on_wait=wait):
             if not path.is_dir():  # not fetched by the process we waited for
                 _fetch_git_source(source, path, run=run, log=log)
     return check_git_source(source, path, run=run)
 
 
+def _clear_partials(path: Path, *, log) -> None:
+    """Remove what interrupted fetches of ``path`` left. One that cannot be removed (a git
+    command that outlived its fetch still writes there) is named in the log and left."""
+    ours = re.compile(re.escape(path.name) + r"\.partial(-[0-9a-f]{8})?")
+    for left in [p for p in path.parent.iterdir() if ours.fullmatch(p.name)]:
+        try:
+            _rmtree(left)
+        except OSError as error:
+            log(f"Could not remove {left}, left by an interrupted fetch: {error}")
+
+
 def _fetch_git_source(source: GitSource, path: Path, *, run, log) -> None:
-    partial = path.with_name(path.name + ".partial")
-    _rmtree(partial)
+    _clear_partials(path, log=log)
+    # its own folder: git names its lock files by absolute path, so one that outlived an
+    # interrupted fetch would remove those of a new fetch into the same folder
+    partial = path.with_name(f"{path.name}.partial-{uuid.uuid4().hex[:8]}")
     log(f"Fetching {source.url} at {source.commit[:12]} into {path} (one-time)")
     init, fetch, checkout = source.fetch_commands(partial)
     _git(run, *init[1:])
@@ -1632,6 +1631,24 @@ def ensure_ca_bundle(
     return bundle
 
 
+def _error_reply(error: BaseException) -> dict:
+    """What a :class:`Worker` is told of ``error``. The texts are made by the adapter's own
+    code (``__str__``) or from its data, so one that cannot be made is left out."""
+
+    def text(make, otherwise):
+        try:
+            return str(make())
+        except Exception:  # noqa: BLE001
+            return otherwise
+
+    name = text(lambda: type(error).__name__, "error")
+    return {
+        "ok": False,
+        "error": text(lambda: f"{name}: {error}", name),
+        "traceback": text(traceback.format_exc, ""),
+    }
+
+
 def serve_adapter(path: PathLike) -> None:
     """Load the adapter file at ``path`` and answer JSON requests on stdin (what a :class:`Worker` runs).
 
@@ -1655,14 +1672,11 @@ def serve_adapter(path: PathLike) -> None:
         if not line.strip():
             continue
         try:
-            reply = {"ok": True, "result": handle(json.loads(line))}
+            # encoded here: a result JSON cannot hold (a Path) is a failed request too
+            reply = json.dumps({"ok": True, "result": handle(json.loads(line))})
         except Exception as error:  # report every failure to the client, keep serving
-            reply = {
-                "ok": False,
-                "error": f"{type(error).__name__}: {error}",
-                "traceback": traceback.format_exc(),
-            }
-        replies.write(json.dumps(reply) + "\n")
+            reply = json.dumps(_error_reply(error))
+        replies.write(reply + "\n")
         replies.flush()
 
 
