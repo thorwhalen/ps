@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 1.083528995513916,
-  "commit_message": "A git left running by a killed fetch is waited for; an error without a text is still a reply\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
-  "commit_sha": "da82d091a827e8265d3922ecf3a032bd960088ef",
+  "collection_duration_seconds": 0.8916642665863037,
+  "commit_message": "Merge e0212b69892232a9c30a4f66ad64964b5c21ec7c into c3dce07cea1f0b77cc177eb1105b0eea4ffdfe7f",
+  "commit_sha": "c0cd56bf206308132117704a84174b7fbfdada33",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -11,36 +11,36 @@
       "statements_total": 0
     },
     "umpyre_stats": {
-      "comment_lines": 141,
-      "comment_lines_ratio": 0.0297593921485859,
-      "docs_lines": 1103,
-      "empty_lines": 795,
-      "empty_lines_ratio": 0.16779231743351625,
+      "comment_lines": 143,
+      "comment_lines_ratio": 0.030162412993039442,
+      "docs_lines": 1104,
+      "empty_lines": 797,
+      "empty_lines_ratio": 0.16810799409407298,
       "files_analyzed": 11,
-      "function_lines": 3428,
-      "function_lines_ratio": 0.7235120303925707,
-      "mean_lines_per_function": 16.018691588785046,
+      "function_lines": 3435,
+      "function_lines_ratio": 0.7245306897279055,
+      "mean_lines_per_function": 15.976744186046512,
       "num_classes": 21,
-      "num_functions": 214,
+      "num_functions": 215,
       "pypi_version": "0.1.44",
-      "total_lines": 4738
+      "total_lines": 4741
     },
     "wily": {
-      "cyclomatic_avg": 3.1448412698412698,
+      "cyclomatic_avg": 3.1504950495049506,
       "files_analyzed": 29,
-      "maintainability_index": 49.83943367236769,
-      "total_loc": 9152
+      "maintainability_index": 49.780730453395776,
+      "total_loc": 9198
     },
     "workflow_status": {
       "last_run_status": "success",
-      "last_success_timestamp": "2026-12-29T19:52:44Z",
+      "last_success_timestamp": "2026-12-29T20:08:28Z",
       "recent_failure_count": 0,
-      "run_url": "https://github.com/thorwhalen/ps/actions/runs/52600579363",
+      "run_url": "https://github.com/thorwhalen/ps/actions/runs/52603334546",
       "total_runs_analyzed": 10
     }
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-29T20:08:26.296436Z",
+  "timestamp": "2026-12-29T20:15:03.044990Z",
   "workflow_status": {}
 }
