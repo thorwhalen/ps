@@ -1,7 +1,7 @@
 {
-  "collection_duration_seconds": 0.992285966873169,
-  "commit_message": "isolated: a result that is not JSON is a failed request; source fetches take the file lock\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
-  "commit_sha": "269443336aad7754179bf1362245c915ced470b8",
+  "collection_duration_seconds": 0.9568469524383545,
+  "commit_message": "Merge 269443336aad7754179bf1362245c915ced470b8 into c3dce07cea1f0b77cc177eb1105b0eea4ffdfe7f",
+  "commit_sha": "dd9325369a433d89d65c82bcd8f6a7efdb5e29da",
   "metrics": {
     "coverage": {
       "branch_coverage": 0.0,
@@ -41,6 +41,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-29T19:52:29.992608Z",
+  "timestamp": "2026-12-29T19:52:38.157169Z",
   "workflow_status": {}
 }
