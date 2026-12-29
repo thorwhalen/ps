@@ -25,6 +25,7 @@ def deep(state):
 class Mute(Exception):
     def __str__(self): raise ValueError("no text")
 def mute(state): raise Mute
+def odd_syntax(state): raise SyntaxError("bad", ("f.py", 1, "3", "some text"))
 def pid(state): return state["loaded_by"]
 """
 
@@ -36,6 +37,7 @@ def pid(state): return state["loaded_by"]
         ("circular", "ValueError: Circular reference"),
         ("deep", "RecursionError"),
         ("mute", "Mute"),
+        ("odd_syntax", "SyntaxError: bad"),
     ],
 )
 def test_a_reply_that_cannot_be_made_leaves_the_worker_serving(tmp_path, op, error):

@@ -119,6 +119,7 @@ import threading
 import warnings
 import time
 import traceback
+import uuid
 import weakref
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -570,11 +571,11 @@ def ensure_git_source(
 
     The fetch holds an OS lock on ``<path>.fetch-lock`` (a file that stays: another
     process fetching the same source waits, and the lock of one that died is free), goes
-    into ``<path>.partial`` (an interrupted one starts afresh, once a git command it left
-    running has stopped writing there), and is renamed into place once verified. A server
-    that refuses to send one commit by its SHA gets a blobless fetch of its branches and
-    tags instead. A checkout
-    already at ``path`` is verified (:func:`check_git_source`), never replaced.
+    into a folder of its own, ``<path>.partial-<8 hex digits>``, and is renamed into place
+    once verified. What an interrupted fetch left is removed; a git command that outlived
+    it cannot touch the new one. A server that refuses to send one commit by its SHA gets a
+    blobless fetch of its branches and tags instead. A checkout already at ``path`` is
+    verified (:func:`check_git_source`), never replaced.
 
     Args:
         source: The repository and commit.
@@ -596,22 +597,22 @@ def ensure_git_source(
     return check_git_source(source, path, run=run)
 
 
-def _clear_partial(partial: Path, *, timeout_s: float = 10, poll_s: float = 0.2) -> None:
-    """Remove what an interrupted fetch left. A git command that outlived the process that
-    ran it may still write there, so a removal that fails is tried again until ``timeout_s``."""
-    deadline = time.monotonic() + timeout_s
-    while True:
+def _clear_partials(path: Path, *, log) -> None:
+    """Remove what interrupted fetches of ``path`` left. One that cannot be removed (a git
+    command that outlived its fetch still writes there) is named in the log and left."""
+    ours = re.compile(re.escape(path.name) + r"\.partial(-[0-9a-f]{8})?")
+    for left in [p for p in path.parent.iterdir() if ours.fullmatch(p.name)]:
         try:
-            return _rmtree(partial)
-        except OSError:
-            if time.monotonic() >= deadline:
-                raise
-            time.sleep(poll_s)
+            _rmtree(left)
+        except OSError as error:
+            log(f"Could not remove {left}, left by an interrupted fetch: {error}")
 
 
 def _fetch_git_source(source: GitSource, path: Path, *, run, log) -> None:
-    partial = path.with_name(path.name + ".partial")
-    _clear_partial(partial)
+    _clear_partials(path, log=log)
+    # its own folder: git names its lock files by absolute path, so one that outlived an
+    # interrupted fetch would remove those of a new fetch into the same folder
+    partial = path.with_name(f"{path.name}.partial-{uuid.uuid4().hex[:8]}")
     log(f"Fetching {source.url} at {source.commit[:12]} into {path} (one-time)")
     init, fetch, checkout = source.fetch_commands(partial)
     _git(run, *init[1:])
@@ -1630,12 +1631,22 @@ def ensure_ca_bundle(
     return bundle
 
 
-def _error_text(error: BaseException) -> str:
-    """``"KeyError: 'x'"``; the type alone for an error whose own text cannot be made."""
-    try:
-        return f"{type(error).__name__}: {error}"
-    except Exception:  # noqa: BLE001 - its __str__ is the adapter's code
-        return type(error).__name__
+def _error_reply(error: BaseException) -> dict:
+    """What a :class:`Worker` is told of ``error``. The texts are made by the adapter's own
+    code (``__str__``) or from its data, so one that cannot be made is left out."""
+
+    def text(make, otherwise):
+        try:
+            return str(make())
+        except Exception:  # noqa: BLE001
+            return otherwise
+
+    name = text(lambda: type(error).__name__, "error")
+    return {
+        "ok": False,
+        "error": text(lambda: f"{name}: {error}", name),
+        "traceback": text(traceback.format_exc, ""),
+    }
 
 
 def serve_adapter(path: PathLike) -> None:
@@ -1664,13 +1675,7 @@ def serve_adapter(path: PathLike) -> None:
             # encoded here: a result JSON cannot hold (a Path) is a failed request too
             reply = json.dumps({"ok": True, "result": handle(json.loads(line))})
         except Exception as error:  # report every failure to the client, keep serving
-            reply = json.dumps(
-                {
-                    "ok": False,
-                    "error": _error_text(error),
-                    "traceback": traceback.format_exc(),
-                }
-            )
+            reply = json.dumps(_error_reply(error))
         replies.write(reply + "\n")
         replies.flush()
 

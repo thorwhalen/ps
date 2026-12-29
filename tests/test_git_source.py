@@ -237,13 +237,13 @@ def test_losing_the_rename_race_keeps_the_winners_copy(tmp_path):
 
     class Racing(FakeGit):
         def __call__(self, command, **kw):
-            if command[1:4] == ["-C", str(final.with_name("x.partial")), "checkout"]:
+            if command[1] == "-C" and command[3] == "checkout":
                 (final / ".git").mkdir(parents=True)  # another process finishes first
                 (final / "theirs").write_text("x")
             return super().__call__(command, **kw)
 
     assert ensure_git_source(source, final, run=Racing(source.commit), **QUIET) == final
-    assert (final / "theirs").exists() and not final.with_name("x.partial").exists()
+    assert (final / "theirs").exists() and not list(tmp_path.glob("x.partial*"))
 
 
 def test_an_interrupted_fetch_is_started_afresh(tmp_path):
@@ -398,27 +398,68 @@ ensure_git_source(GitSource("https://example.org/r.git", "a" * 40), sys.argv[1],
 def test_a_fetch_that_was_killed_blocks_nobody(tmp_path):
     source = GitSource("https://example.org/r.git", "a" * 40)
     _end(_hold(tmp_path / "x", code=KILLED))
-    assert (tmp_path / "x.partial" / "half").is_dir()
+    assert len(list(tmp_path.glob("x.partial-*/half"))) == 1
     path = ensure_git_source(source, tmp_path / "x", run=FakeGit("a" * 40), lock_timeout_s=2, **QUIET)
     assert (path / ".git").is_dir() and not (path / "half").exists()
+    assert not list(tmp_path.glob("x.partial*"))
 
 
-def test_a_git_that_still_writes_after_a_kill_is_waited_for(tmp_path, monkeypatch):
-    (tmp_path / "x.partial").mkdir()
-    remove, busy = isolated._rmtree, [OSError(39, "Directory not empty")] * 2
+def test_a_fetch_shares_no_folder_with_one_that_may_still_run(tmp_path, monkeypatch):
+    used = []
+
+    class Failing(FakeGit):
+        def __call__(self, command, **kw):
+            if command[1] == "init":
+                used.append(Path(command[-1]))
+            if "fetch" in command and len(used) < 2:
+                raise subprocess.CalledProcessError(128, command, stderr="fatal: hung up")
+            return super().__call__(command, **kw)
+
+    source, run = GitSource("https://example.org/r.git", "a" * 40), Failing("a" * 40)
+    with pytest.raises(RuntimeError, match="hung up"):
+        ensure_git_source(source, tmp_path / "x", run=run, **QUIET)
+    for name in ("x.partial-notes", "x.partial-0123456789", "y.partial"):  # not a fetch's
+        (tmp_path / name).mkdir()
 
     def still_written_to(path):
-        if busy:
-            raise busy.pop()
-        remove(path)
+        raise OSError(39, "Directory not empty")
 
     monkeypatch.setattr(isolated, "_rmtree", still_written_to)
-    path = ensure_git_source(GitSource("https://example.org/r.git", "a" * 40), tmp_path / "x",
-                             run=FakeGit("a" * 40), **QUIET)
-    assert (path / ".git").is_dir() and not busy
-    busy.append(OSError(39, "Directory not empty"))
-    with pytest.raises(OSError, match="not empty"):  # not for ever
-        isolated._clear_partial(tmp_path / "y.partial", timeout_s=0)
+    told = []
+    path = ensure_git_source(source, tmp_path / "x", run=run, log=told.append)
+    assert (path / ".git").is_dir() and used[0] != used[1]
+    assert [str(used[0]) in m for m in told] == [True, False]  # what is left is named
+    assert {p.name for p in tmp_path.iterdir()} == {
+        "x", "x.fetch-lock", used[0].name, "x.partial-notes", "x.partial-0123456789", "y.partial",
+    }  # fmt: skip
+
+
+@needs_git
+@pytest.mark.skipif(os.name == "nt", reason="a shell script holds the server back")
+def test_a_git_that_outlives_its_fetch_does_not_break_the_next(upstream, tmp_path, monkeypatch):
+    url, _, second, _ = upstream
+    slow = tmp_path / "slow.sh"  # the server's side of a fetch, half a second late
+    slow.write_text('#!/bin/sh\nsleep 0.5\nexec "$@"\n')
+    slow.chmod(0o755)
+    config = tmp_path / "gitconfig"
+    config.write_text(f"[uploadpack]\n\tpackObjectsHook = {slow}\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    started = []
+
+    def killed(command, **kw):  # as if killed while its git fetches: the git runs on
+        if "fetch" in command:
+            started.append(subprocess.Popen(command, stderr=subprocess.DEVNULL))
+            time.sleep(0.25)
+            raise KeyboardInterrupt
+        return subprocess.run(command, **kw)
+
+    with pytest.raises(KeyboardInterrupt):
+        ensure_git_source(GitSource(url, second), tmp_path / "x", run=killed, **QUIET)
+    try:
+        path = ensure_git_source(GitSource(url, second), tmp_path / "x", **QUIET)
+        assert (path / "code.py").read_text() == "v = 2\n"
+    finally:
+        started[0].wait(30)
 
 
 def test_a_lock_folder_an_older_version_left_is_no_lock(tmp_path):
