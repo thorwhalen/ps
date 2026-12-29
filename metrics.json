@@ -1,5 +1,5 @@
 {
-  "collection_duration_seconds": 0.8828272819519043,
+  "collection_duration_seconds": 1.0472862720489502,
   "commit_message": "Each source fetch has a folder of its own, so a git that outlives one cannot break the next\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
   "commit_sha": "e0212b69892232a9c30a4f66ad64964b5c21ec7c",
   "metrics": {
@@ -41,6 +41,6 @@
   },
   "python_version": "3.10",
   "schema_version": "1.0",
-  "timestamp": "2026-12-29T20:15:06.022547Z",
+  "timestamp": "2026-12-29T20:15:14.414764Z",
   "workflow_status": {}
 }
