@@ -60,11 +60,11 @@ with _file_lock(Path(sys.argv[1]), timeout_s=5):
 """
 
 
-def _hold(lock):
+def _hold(lock, *, code=HOLDER):
     """A process of this test's own that holds ``lock``; stop it with :func:`_end`."""
     root = str(Path(isolated.__file__).resolve().parents[1])
     holder = subprocess.Popen(
-        [sys.executable, "-c", HOLDER, str(lock)],
+        [sys.executable, "-c", code, str(lock)],
         stdout=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": root},
     )
     assert holder.stdout.readline().strip() == "held"
@@ -379,12 +379,46 @@ def test_a_sha256_commit_is_accepted():
     assert GitSource("https://example.org/r.git", "c" * 64).commit == "c" * 64
 
 
+KILLED = """
+import sys, time
+from ps.isolated import GitSource, ensure_git_source
+def run(command, **kw):  # init makes the folder, then the fetch never ends
+    if "init" in command:
+        import pathlib
+        pathlib.Path(command[-1], "half").mkdir(parents=True)
+    if "fetch" in command:
+        print("held", flush=True)
+        time.sleep(120)
+    import types
+    return types.SimpleNamespace(stdout="")
+ensure_git_source(GitSource("https://example.org/r.git", "a" * 40), sys.argv[1], run=run)
+"""
+
+
 def test_a_fetch_that_was_killed_blocks_nobody(tmp_path):
     source = GitSource("https://example.org/r.git", "a" * 40)
-    (tmp_path / "x.partial").mkdir()  # what it had fetched
-    _end(_hold(tmp_path / "x.fetch-lock"))
-    path = ensure_git_source(source, tmp_path / "x", run=FakeGit("a" * 40), lock_timeout_s=5, **QUIET)
-    assert (path / ".git").is_dir()
+    _end(_hold(tmp_path / "x", code=KILLED))
+    assert (tmp_path / "x.partial" / "half").is_dir()
+    path = ensure_git_source(source, tmp_path / "x", run=FakeGit("a" * 40), lock_timeout_s=2, **QUIET)
+    assert (path / ".git").is_dir() and not (path / "half").exists()
+
+
+def test_a_git_that_still_writes_after_a_kill_is_waited_for(tmp_path, monkeypatch):
+    (tmp_path / "x.partial").mkdir()
+    remove, busy = isolated._rmtree, [OSError(39, "Directory not empty")] * 2
+
+    def still_written_to(path):
+        if busy:
+            raise busy.pop()
+        remove(path)
+
+    monkeypatch.setattr(isolated, "_rmtree", still_written_to)
+    path = ensure_git_source(GitSource("https://example.org/r.git", "a" * 40), tmp_path / "x",
+                             run=FakeGit("a" * 40), **QUIET)
+    assert (path / ".git").is_dir() and not busy
+    busy.append(OSError(39, "Directory not empty"))
+    with pytest.raises(OSError, match="not empty"):  # not for ever
+        isolated._clear_partial(tmp_path / "y.partial", timeout_s=0)
 
 
 def test_a_lock_folder_an_older_version_left_is_no_lock(tmp_path):

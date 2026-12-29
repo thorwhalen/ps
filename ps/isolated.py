@@ -569,10 +569,11 @@ def ensure_git_source(
     """Check ``source`` out into ``path`` once (that commit only, no history); return ``path``, checked.
 
     The fetch holds an OS lock on ``<path>.fetch-lock`` (a file that stays: another
-    process fetching the same source waits, and one that died blocks nobody), goes into
-    ``<path>.partial`` (an interrupted one starts afresh), and is renamed into place once
-    verified. A server that refuses to send one commit by
-    its SHA gets a blobless fetch of its branches and tags instead. A checkout
+    process fetching the same source waits, and the lock of one that died is free), goes
+    into ``<path>.partial`` (an interrupted one starts afresh, once a git command it left
+    running has stopped writing there), and is renamed into place once verified. A server
+    that refuses to send one commit by its SHA gets a blobless fetch of its branches and
+    tags instead. A checkout
     already at ``path`` is verified (:func:`check_git_source`), never replaced.
 
     Args:
@@ -595,9 +596,22 @@ def ensure_git_source(
     return check_git_source(source, path, run=run)
 
 
+def _clear_partial(partial: Path, *, timeout_s: float = 10, poll_s: float = 0.2) -> None:
+    """Remove what an interrupted fetch left. A git command that outlived the process that
+    ran it may still write there, so a removal that fails is tried again until ``timeout_s``."""
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            return _rmtree(partial)
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(poll_s)
+
+
 def _fetch_git_source(source: GitSource, path: Path, *, run, log) -> None:
     partial = path.with_name(path.name + ".partial")
-    _rmtree(partial)
+    _clear_partial(partial)
     log(f"Fetching {source.url} at {source.commit[:12]} into {path} (one-time)")
     init, fetch, checkout = source.fetch_commands(partial)
     _git(run, *init[1:])
@@ -1616,6 +1630,14 @@ def ensure_ca_bundle(
     return bundle
 
 
+def _error_text(error: BaseException) -> str:
+    """``"KeyError: 'x'"``; the type alone for an error whose own text cannot be made."""
+    try:
+        return f"{type(error).__name__}: {error}"
+    except Exception:  # noqa: BLE001 - its __str__ is the adapter's code
+        return type(error).__name__
+
+
 def serve_adapter(path: PathLike) -> None:
     """Load the adapter file at ``path`` and answer JSON requests on stdin (what a :class:`Worker` runs).
 
@@ -1645,7 +1667,7 @@ def serve_adapter(path: PathLike) -> None:
             reply = json.dumps(
                 {
                     "ok": False,
-                    "error": f"{type(error).__name__}: {error}",
+                    "error": _error_text(error),
                     "traceback": traceback.format_exc(),
                 }
             )

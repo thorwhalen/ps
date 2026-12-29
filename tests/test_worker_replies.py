@@ -1,4 +1,4 @@
-"""What a :class:`ps.isolated.Worker` does with a result that JSON cannot hold."""
+"""What a :class:`ps.isolated.Worker` does with a reply that cannot be made as usual."""
 
 import sys
 
@@ -22,6 +22,9 @@ def deep(state):
     for _ in range(100_000):
         d = [d]
     return d
+class Mute(Exception):
+    def __str__(self): raise ValueError("no text")
+def mute(state): raise Mute
 def pid(state): return state["loaded_by"]
 """
 
@@ -32,9 +35,10 @@ def pid(state): return state["loaded_by"]
         ("path", "TypeError: .*Path is not JSON serializable"),
         ("circular", "ValueError: Circular reference"),
         ("deep", "RecursionError"),
+        ("mute", "Mute"),
     ],
 )
-def test_a_result_that_is_not_json_leaves_the_worker_serving(tmp_path, op, error):
+def test_a_reply_that_cannot_be_made_leaves_the_worker_serving(tmp_path, op, error):
     adapter = tmp_path / "an_adapter.py"
     adapter.write_text(ADAPTER)
     with Worker(sys.executable, adapter, stderr=tmp_path / "w.log") as worker:
