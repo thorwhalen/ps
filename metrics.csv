@@ -1,34 +1,36 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-29T19:52:40.614233Z
-commit_sha,dd9325369a433d89d65c82bcd8f6a7efdb5e29da
-commit_message,Merge 269443336aad7754179bf1362245c915ced470b8 into c3dce07cea1f0b77cc177eb1105b0eea4ffdfe7f
+timestamp,2026-12-29T20:08:20.310527Z
+commit_sha,da82d091a827e8265d3922ecf3a032bd960088ef
+commit_message,"A git left running by a killed fetch is waited for; an error without a text is still a reply
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 python_version,3.10
-metrics.umpyre_stats.num_functions,212
+metrics.umpyre_stats.num_functions,214
 metrics.umpyre_stats.num_classes,21
-metrics.umpyre_stats.total_lines,4714
-metrics.umpyre_stats.empty_lines,791
+metrics.umpyre_stats.total_lines,4738
+metrics.umpyre_stats.empty_lines,795
 metrics.umpyre_stats.comment_lines,141
-metrics.umpyre_stats.docs_lines,1099
-metrics.umpyre_stats.function_lines,3408
-metrics.umpyre_stats.empty_lines_ratio,0.16779804836656767
-metrics.umpyre_stats.comment_lines_ratio,0.029910903691132796
-metrics.umpyre_stats.function_lines_ratio,0.7229529062367416
-metrics.umpyre_stats.mean_lines_per_function,16.07547169811321
+metrics.umpyre_stats.docs_lines,1103
+metrics.umpyre_stats.function_lines,3428
+metrics.umpyre_stats.empty_lines_ratio,0.16779231743351625
+metrics.umpyre_stats.comment_lines_ratio,0.0297593921485859
+metrics.umpyre_stats.function_lines_ratio,0.7235120303925707
+metrics.umpyre_stats.mean_lines_per_function,16.018691588785046
 metrics.umpyre_stats.files_analyzed,11
 metrics.umpyre_stats.pypi_version,0.1.44
 metrics.workflow_status.last_run_status,success
-metrics.workflow_status.last_success_timestamp,2026-12-29T19:52:36Z
+metrics.workflow_status.last_success_timestamp,2026-12-29T19:52:44Z
 metrics.workflow_status.recent_failure_count,0
-metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/52600571118
+metrics.workflow_status.run_url,https://github.com/thorwhalen/ps/actions/runs/52600579363
 metrics.workflow_status.total_runs_analyzed,10
-metrics.wily.cyclomatic_avg,3.1457085828343314
-metrics.wily.maintainability_index,49.938647256675
-metrics.wily.total_loc,9090
+metrics.wily.cyclomatic_avg,3.1448412698412698
+metrics.wily.maintainability_index,49.83943367236769
+metrics.wily.total_loc,9152
 metrics.wily.files_analyzed,29
 metrics.coverage.line_coverage,0.0
 metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,0.7944531440734863
+collection_duration_seconds,0.8824872970581055
