@@ -1,6 +1,6 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-29T20:08:20.310527Z
+timestamp,2026-12-29T20:08:26.296436Z
 commit_sha,da82d091a827e8265d3922ecf3a032bd960088ef
 commit_message,"A git left running by a killed fetch is waited for; an error without a text is still a reply
 
@@ -33,4 +33,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,0.8824872970581055
+collection_duration_seconds,1.083528995513916
