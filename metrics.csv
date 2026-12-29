@@ -1,8 +1,10 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-29T20:15:03.044990Z
-commit_sha,c0cd56bf206308132117704a84174b7fbfdada33
-commit_message,Merge e0212b69892232a9c30a4f66ad64964b5c21ec7c into c3dce07cea1f0b77cc177eb1105b0eea4ffdfe7f
+timestamp,2026-12-29T20:15:06.022547Z
+commit_sha,e0212b69892232a9c30a4f66ad64964b5c21ec7c
+commit_message,"Each source fetch has a folder of its own, so a git that outlives one cannot break the next
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 python_version,3.10
 metrics.umpyre_stats.num_functions,215
 metrics.umpyre_stats.num_classes,21
@@ -31,4 +33,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,0.8916642665863037
+collection_duration_seconds,0.8828272819519043
