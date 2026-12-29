@@ -1,6 +1,6 @@
 metric,value
 schema_version,1.0
-timestamp,2026-12-29T20:22:00.921372Z
+timestamp,2026-12-29T20:22:15.470034Z
 commit_sha,840b9f9b001e44a51cbbdbab2b5189c85cf9df3f
 commit_message,"isolated: a reply that cannot be made keeps the worker; source fetches take the file lock, each in its own folder (#59)
 
@@ -33,4 +33,4 @@ metrics.coverage.branch_coverage,0.0
 metrics.coverage.statements_covered,0
 metrics.coverage.statements_total,0
 metrics.coverage.error,No coverage file found
-collection_duration_seconds,0.8939495086669922
+collection_duration_seconds,0.7835831642150879
